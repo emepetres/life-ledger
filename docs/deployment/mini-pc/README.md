@@ -374,7 +374,7 @@ Azure: this removes the leftovers in GitHub and on the dev machine.
 #    tunnel token, rclone.conf, OAuth client ID/secret and ping URL (7d).
 Read-Host "Every secret is in the password manager? Press Enter to continue"
 
-# 2. Delete the obsolete repo secrets (leave `LLM_*` and `GH_AW_*` alone).
+# 2. Delete the obsolete repo secrets.
 $Repo = "emepetres/life-ledger"
 foreach ($Name in "AZURE_CLIENT_ID", "AZURE_TENANT_ID", "AZURE_SUBSCRIPTION_ID",
                   "AZURE_CI_PRINCIPAL_ID", "LIFELEDGER_PASSWORD_HASH",
@@ -387,7 +387,7 @@ foreach ($Name in "AZURE_RESOURCE_GROUP", "AZURE_LOCATION") {
     gh variable delete $Name --repo $Repo
 }
 
-# 4. Check what is left: only `LLM_*` and `GH_AW_*` should remain.
+# 4. Check what is left: both lists should be empty.
 gh secret list --repo $Repo
 gh variable list --repo $Repo
 
@@ -399,5 +399,5 @@ Compare-Object (& $Keys .env.example) (& $Keys .env)
 ```
 
 - [ ] App secrets confirmed in the password manager.
-- [ ] The six repo secrets and two variables are deleted; `LLM_*` and `GH_AW_*` untouched.
+- [ ] The six repo secrets and two variables are deleted.
 - [ ] Local `.env` has only the keys listed in `.env.example`.
