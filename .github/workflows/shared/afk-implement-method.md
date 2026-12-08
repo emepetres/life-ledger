@@ -42,7 +42,7 @@ The dispatch phase has already resolved the routing for you — do not re-derive
 
 Match the repo's existing vocabulary and conventions. Before editing, read:
 
-- `CONTEXT.md` and `AGENTS.md` (repo-level agent instructions);
+- `GLOSSARY.md` and `AGENTS.md` (repo-level agent instructions);
 - `docs/adr/` for any ADR touching the area you are changing;
 - `docs/architecture.md` for the module map;
 - the closest existing sibling code — write code that reads like what surrounds it.

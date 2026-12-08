@@ -11,4 +11,4 @@ Several field choices are deliberate deviations worth recording:
 - **Single implied currency (EUR)**, not stored per record — a per-record currency is speculative for euro-only accounts; adding a column with an `EUR` backfill later is non-destructive.
 - **`raw_text` is retained** so the entry syntax can be refined later and stored records re-parsed, rather than losing information to an early parsing decision.
 
-Decided in [issue #3](https://github.com/emepetres/life-ledger/issues/3); ubiquitous language in [CONTEXT.md](../../CONTEXT.md).
+Decided in [issue #3](https://github.com/emepetres/life-ledger/issues/3); ubiquitous language in [GLOSSARY.md](../../GLOSSARY.md).

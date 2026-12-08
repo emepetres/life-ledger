@@ -2,7 +2,7 @@
 
 **Status:** accepted; supersedes the *Credential* row of [ADR-0004](0004-access-model-auth.md) (single shared password) and drops the splittypie export and the `*` marker of [ADR-0001](0001-stored-expense-record-shape.md) / [ADR-0002](0002-free-text-entry-syntax.md).
 
-Javi shared expenses with Carla in a separate app (splittypie) and retyped them by hand. This ADR moves that into Life Ledger: expenses split 50/50 with Carla are registered in their own **Shared tab**, either of the two can register them, and the app tells who owes whom. Vocabulary in [CONTEXT.md](../../CONTEXT.md) (**Shared**, **User**, **Payer**, **Shared balance**, **Settlement**).
+Javi shared expenses with Carla in a separate app (splittypie) and retyped them by hand. This ADR moves that into Life Ledger: expenses split 50/50 with Carla are registered in their own **Shared tab**, either of the two can register them, and the app tells who owes whom. Vocabulary in [GLOSSARY.md](../../GLOSSARY.md) (**Shared**, **User**, **Payer**, **Shared balance**, **Settlement**).
 
 ## Decision
 

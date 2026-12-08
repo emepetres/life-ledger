@@ -7,7 +7,7 @@ is the living map of the system — its modules, how a request flows through the
 and how it is deployed. It links out to the [ADRs](adr/) for the *why*; keep it
 current as modules are added.
 
-> Domain language lives in [CONTEXT.md](../CONTEXT.md). This document is
+> Domain language lives in [GLOSSARY.md](../GLOSSARY.md). This document is
 > structure and implementation; that one is vocabulary.
 
 ## Module map

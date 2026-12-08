@@ -2,7 +2,7 @@
 
 **Status:** accepted; extends [ADR-0015](0015-shared-tab-and-two-users.md).
 
-Sometimes Carla owes Javi and Javi decides not to collect. The **Shared balance** must go to zero, and the app must keep a visible trace of what was forgiven. Vocabulary in [CONTEXT.md](../../CONTEXT.md) (**Forgiveness**, **Shared balance**, **Settlement**).
+Sometimes Carla owes Javi and Javi decides not to collect. The **Shared balance** must go to zero, and the app must keep a visible trace of what was forgiven. Vocabulary in [GLOSSARY.md](../../GLOSSARY.md) (**Forgiveness**, **Shared balance**, **Settlement**).
 
 ## Decision
 

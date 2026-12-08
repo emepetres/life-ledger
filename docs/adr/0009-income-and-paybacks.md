@@ -2,7 +2,7 @@
 
 Group payment — I front a group ticket (typically a work meal), the rest of the
 group pay me back their share — is the settlement effort [ADR 0001](./0001-stored-expense-record-shape.md)
-and [CONTEXT.md](../../CONTEXT.md) deferred. The stored `Expense` was shaped to
+and [GLOSSARY.md](../../GLOSSARY.md) deferred. The stored `Expense` was shaped to
 make it clean: exact integer minor units, and the **full amount actually paid**
 always stored ([ADR 0001](./0001-stored-expense-record-shape.md)). This ADR pins
 the domain model that nets a fronted expense back down as paybacks arrive.
@@ -271,4 +271,4 @@ Decided across issues [#49](https://github.com/emepetres/life-ledger/issues/49),
 [#50](https://github.com/emepetres/life-ledger/issues/50),
 [#52](https://github.com/emepetres/life-ledger/issues/52), and composed in
 [#51](https://github.com/emepetres/life-ledger/issues/51); ubiquitous language in
-[CONTEXT.md](../../CONTEXT.md).
+[GLOSSARY.md](../../GLOSSARY.md).
