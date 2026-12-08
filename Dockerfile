@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Life Ledger ships as a single fully-static Go binary (ADR-0003, ADR-0005, ADR-0011):
+# Life Ledger ships as a single fully-static Go binary (ADR-0003, ADR-0011):
 # a multi-stage build compiles it with CGO disabled — pure-Go SQLite, no libc —
 # and drops it into a distroless static image that runs as a non-root user.
 # Templates, static assets, and migrations are all go:embed'd, so the runtime
@@ -18,7 +18,7 @@ COPY . .
 
 # CGO off → fully static, cross-compiled for the Linux container.
 # -trimpath strips local paths; -s -w drop the symbol/DWARF tables to shrink it.
-# tzdata is embedded via `import _ "time/tzdata"` (ADR-0005), so no zoneinfo is
+# tzdata is embedded via `import _ "time/tzdata"` (ADR-0010), so no zoneinfo is
 # copied into the runtime image.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -trimpath -ldflags="-s -w" -o /out/life-ledger ./cmd/life-ledger

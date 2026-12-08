@@ -19,7 +19,7 @@ assets, and DB migrations are all `go:embed`'d, so there are no sidecar files.
 cmd/life-ledger/     Entrypoint: reads config from the environment, wires the
                      store + auth guard + server, starts net/http with timeouts.
                      Embeds tzdata (import _ "time/tzdata") so "today" is correct
-                     on a minimal container image (ADR-0005).
+                     on a minimal container image (ADR-0010).
 cmd/hashpw/          Dev helper: bcrypt-hash a password for LIFELEDGER_PASSWORD_HASH.
 
 internal/expense/    Domain core. The free-text parser (raw line -> ParsedEntry)
@@ -47,9 +47,9 @@ internal/store/      Persistence. A repository over one SQLite file via the
                      a thin per-table repository (List / ListIncomes +
                      per-record CRUD) — netting and interleaving are the
                      server's job, not the store's. The binary has no backup
-                     role (ADR-0012): it opens a local file and logs whether it
+                     role (ADR-0003): it opens a local file and logs whether it
                      was "created new" or "opened existing".
-                     (ADR-0003, ADR-0009, ADR-0012)
+                     (ADR-0003, ADR-0009)
 internal/auth/       Access control. The protective middleware, the HMAC-signed
                      stateless session cookie (carrying which of the two users
                      logged in), and a per-IP in-memory login rate limiter.
@@ -147,7 +147,7 @@ Deployed on the home mini-PC (Proxmox) in an unprivileged LXC guest, `life-ledge
 publishes the image to GHCR; a timer on the guest pulls new digests and swaps the
 binary. Public traffic arrives through an outbound-only Cloudflare Tunnel at
 `ledger.carnero.net` (ADR-0013): the guest has no inbound firewall rules. The DB
-is a SQLite file on the guest's local ext4 (ADR-0012), and a nightly box-side job
+is a SQLite file on the guest's local ext4 (ADR-0003), and a nightly box-side job
 snapshots it to Google Drive (ADR-0014).
 
 ```mermaid
@@ -226,19 +226,16 @@ flowchart LR
 
 - [ADR-0001](adr/0001-stored-expense-record-shape.md) — stored Expense record shape
 - [ADR-0002](adr/0002-free-text-entry-syntax.md) — free-text entry syntax
-- [ADR-0003](adr/0003-persistence-and-storage.md) — persistence & storage (SQLite)
+- [ADR-0003](adr/0003-persistence-and-storage.md) — persistence: SQLite on local disk, no backup role in the app
 - [ADR-0004](adr/0004-access-model-auth.md) — access model / auth
-- [ADR-0005](adr/0005-deploy-azure-cicd.md) — deploy to Azure via Bicep + GitHub Actions *(superseded by ADR-0010)*
-- [ADR-0006](adr/0006-user-assigned-identity-for-acr-pull.md) — user-assigned identity for ACR pull *(superseded by ADR-0010)*
-- [ADR-0007](adr/0007-scheduled-retained-backup.md) — scheduled retained backup + restore runbook
 - [ADR-0008](adr/0008-canonical-entry-line-edit.md) — canonical entry line on edit; edits capped at 12 months
 - [ADR-0009](adr/0009-income-and-paybacks.md) — income & paybacks: record shape, entry syntax, net cost
-- [ADR-0010](adr/0010-host-home-mini-pc.md) — host on the home mini-PC (leaving Azure); best-effort availability, near-zero RPO, portability invariant
+- [ADR-0010](adr/0010-host-home-mini-pc.md) — host on the home mini-PC (leaving Azure); best-effort availability, 24 h RPO, portability invariant
 - [ADR-0011](adr/0011-runtime-lxc-static-binary.md) — run the static binary in an unprivileged LXC, pulled from the GHCR image
-- [ADR-0012](adr/0012-storage-durability-on-the-box.md) — storage durability on the box: no in-app backup
 - [ADR-0013](adr/0013-public-ingress-cloudflare-tunnel.md) — public ingress via Cloudflare Tunnel at `ledger.carnero.net`
-- [ADR-0014](adr/0014-nightly-offsite-snapshot-to-google-drive.md) — nightly offsite snapshot to Google Drive *(supersedes ADR-0007)*
+- [ADR-0014](adr/0014-nightly-offsite-snapshot-to-google-drive.md) — nightly offsite snapshot to Google Drive
 - [ADR-0015](adr/0015-shared-tab-and-two-users.md) — Shared tab, payer and two users
 - [ADR-0016](adr/0016-forgiveness-of-shared-balance.md) — Forgiveness of the Shared balance: Javi gives up what Carla owes, in its own table
+- [ADR-0017](adr/0017-reading-bank-accounts.md) — reading bank accounts *(proposed)*
 
 Operational runbooks live in [docs/deployment/](deployment/): the [mini-PC runbook](deployment/mini-pc/README.md) and the [restore runbook](deployment/restore-runbook.md).

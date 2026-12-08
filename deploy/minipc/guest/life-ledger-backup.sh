@@ -37,12 +37,12 @@ ver=$(sqlite3 "$snap" 'SELECT COALESCE(MAX(version_id),0) FROM goose_db_version'
 
 day=$(date +%F)
 rclone copyto "$snap" "$BACKUP_REMOTE/daily/$day.db"
-# On the 1st the snapshot represents the month that just ended: label it so (ADR-0007).
+# On the 1st the snapshot represents the month that just ended: label it so (ADR-0014).
 if [[ $(date +%d) == 01 ]]; then
   rclone copyto "$snap" "$BACKUP_REMOTE/monthly/$(date -d yesterday +%Y-%m).db"
 fi
 
-# Retention (ADR-0007): dailies 7 days, month-ends forever. Done here so a
+# Retention (ADR-0014): dailies 7 days, month-ends forever. Done here so a
 # stopped timer degrades to stale-but-present, never to missing.
 rclone delete --min-age 7d "$BACKUP_REMOTE/daily"
 

@@ -134,7 +134,7 @@ systemctl start life-ledger-update.timer
 Then check the data in the UI at `https://ledger.carnero.net`, and run
 `systemctl start life-ledger-backup.service` so Drive holds the restored state
 tonight. A restored box with a failing unit is usually a missing DB:
-`life-ledger.service` has `AssertPathExists=` on the DB path (ADR-0012), so a
+`life-ledger.service` has `AssertPathExists=` on the DB path (ADR-0003), so a
 restore that left no file there leaves the unit *failed* instead of starting an
 empty ledger.
 
@@ -210,6 +210,6 @@ keep). The first start needs the guest bootstrapped and `rclone.conf` in place
 ## Why it is shaped this way
 
 [ADR-0014](../adr/0014-nightly-offsite-snapshot-to-google-drive.md) for the backup
-design and its accepted risks, [ADR-0012](../adr/0012-storage-durability-on-the-box.md)
+design and its accepted risks, [ADR-0003](../adr/0003-persistence-and-storage.md)
 for why a missing DB fails loudly, and
 [ADR-0011](../adr/0011-runtime-lxc-static-binary.md) for the updater.

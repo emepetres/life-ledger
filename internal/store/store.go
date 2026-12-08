@@ -65,7 +65,7 @@ const (
 // directory if absent — sets the connection pragmas, applies any pending
 // embedded migrations, and returns a ready Store. It is the single startup path
 // used identically by local QA and production (ADR-0003); the only difference is
-// the configured path. The binary has no backup role (ADR-0012): the local file
+// the configured path. The binary has no backup role (ADR-0003): the local file
 // is all it knows about. Call Close when done.
 func Open(path string, opts ...Option) (*Store, error) {
 	s := &Store{now: func() time.Time { return time.Now().UTC() }}

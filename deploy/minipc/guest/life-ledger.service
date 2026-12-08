@@ -2,7 +2,7 @@
 Description=Life Ledger
 After=network-online.target
 Wants=network-online.target
-# Under ADR-0012 the app no longer restores itself: a missing DB must fail loudly
+# Under ADR-0003 the app no longer restores itself: a missing DB must fail loudly
 # here, never silently start empty. Restore the DB before the first start.
 AssertPathExists=/var/lib/life-ledger/expenses.db
 

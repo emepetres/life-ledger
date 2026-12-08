@@ -599,7 +599,7 @@ func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 
 // handleEditSave submits the edited line under the record's edit Intent —
 // re-validating the save gate on the server, kind rules included, so an edit
-// can't turn an expense into an income or back (ADR-0009 amendment) — and
+// can't turn an expense into an income or back (ADR-0009) — and
 // updates the record in place, keeping its identity (and a payback's parent
 // link) and refreshing updated_at. It guards on the stored date, never the
 // submitted line, so a record too old to edit is refused (403) even on a direct
