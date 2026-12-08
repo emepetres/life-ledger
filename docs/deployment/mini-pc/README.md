@@ -3,7 +3,7 @@
 How Life Ledger is provisioned on the home mini-PC (Proxmox). Decisions live in
 [ADR-0010](../../adr/0010-host-home-mini-pc.md) (host),
 [ADR-0011](../../adr/0011-runtime-lxc-static-binary.md) (runtime),
-[ADR-0012](../../adr/0012-storage-durability-on-the-box.md) (durability) and
+[ADR-0003](../../adr/0003-persistence-and-storage.md) (storage) and
 [ADR-0013](../../adr/0013-public-ingress-cloudflare-tunnel.md) (ingress). This file
 records the *steps*. The backup decision is in
 [ADR-0014](../../adr/0014-nightly-offsite-snapshot-to-google-drive.md).
@@ -142,7 +142,7 @@ Then in the guest: `systemctl restart cloudflared` and check
 ## 4. First start needs a DB
 
 `life-ledger.service` has `AssertPathExists=/var/lib/life-ledger/expenses.db`
-(ADR-0012), so it **refuses to start** until a DB is in place. On a fresh guest,
+(ADR-0003), so it **refuses to start** until a DB is in place. On a fresh guest,
 restore the real one first (step 8). The live guest already has it (#104).
 
 ## 5. The binary: GHCR updater

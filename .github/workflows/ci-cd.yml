@@ -1,4 +1,4 @@
-# CI/CD for Life Ledger (ADR-0005, ADR-0011).
+# CI/CD for Life Ledger (ADR-0011).
 #
 # One gated workflow: the `test` job runs on every pull request and every push
 # to main; the `publish` job runs only on push to main, only after `test` passes,

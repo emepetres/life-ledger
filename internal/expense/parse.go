@@ -62,7 +62,7 @@ const (
 	ErrMustBeIncome
 	// ErrMustBeExpense: the Intent is editing an expense but the line parses as
 	// an income (leading '+') or a settlement (leading '='). An edit keeps the
-	// record's kind — it is refused, never converted (ADR-0009 amendment). Never
+	// record's kind — it is refused, never converted (ADR-0009). Never
 	// set by Parse itself (see Submit).
 	ErrMustBeExpense
 	// ErrSettlementOutsideShared: a '=' settlement was entered in the ordinary

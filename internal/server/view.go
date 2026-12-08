@@ -134,7 +134,7 @@ type previewView struct {
 	// IsPayback marks a '+' line typed while a payback link is active: the
 	// preview colours by link state — a payback stays green with the credit
 	// '−', while a standalone income (IsIncome but not IsPayback) previews blue
-	// with no '−' (ADR-0009 amendment, #59/#63).
+	// with no '−' (ADR-0009, #59/#63).
 	IsPayback bool
 	// DateLabel is the resolved date as a real date, e.g. "Fri 17 Jul" — never
 	// a "-N" offset or a raw token.
@@ -166,7 +166,7 @@ type previewView struct {
 // submitted under carries the rest of the chrome: an edit relabels the save
 // control and reveals the cancel affordance, and a payback — added or edited —
 // previews a '+' line as the green '−' credit rather than a blue standalone
-// income (ADR-0009 amendment, #59/#63).
+// income (ADR-0009, #59/#63).
 func buildPreview(raw string, in expense.Intent, sub expense.Submission, interactive bool) previewView {
 	editing := in.IsEdit()
 	if strings.TrimSpace(raw) == "" {
@@ -238,7 +238,7 @@ type rowView struct {
 	ID int64
 	// IsIncome marks a standalone income: it renders blue with no leading '−'
 	// and, unlike an expense, carries no split marker and does not move the day
-	// total (ADR-0009 amendment, #59/#63). It still exposes edit/delete controls
+	// total (ADR-0009, #59/#63). It still exposes edit/delete controls
 	// (to its income endpoints). A payback is never a row of its own — it nets
 	// its parent expense instead (see Paybacks below) and stays green with '−'.
 	IsIncome       bool
@@ -410,7 +410,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 				IsSettlement: i.Settlement,
 				Direction:    direction,
 				// Plain formatEuro, not formatCredit: a standalone income has no leading
-				// '−' (ADR-0009 amendment, #59/#63) — the blue colour comes from the
+				// '−' (ADR-0009, #59/#63) — the blue colour comes from the
 				// .row.income CSS rule, keyed off IsIncome, not from the amount string.
 				Amount:         formatEuro(i.Amount),
 				Description:    i.Description,

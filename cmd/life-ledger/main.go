@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	// Embed the timezone database in the binary (ADR-0005). The server resolves
+	// Embed the timezone database in the binary (ADR-0010). The server resolves
 	// "today" from the local wall clock, but the distroless runtime image ships no
 	// zoneinfo; without this a container would fall back to UTC and file a
 	// late-evening expense under the wrong calendar day. With tzdata embedded, the

@@ -134,7 +134,7 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
    reads as money in against its parent (ADR-0009). */
 .chip.amount.credit { background: var(--credit-soft); color: var(--credit); }
 /* Standalone-income preview (no active link): blue, no leading '−' — distinct
-   from a payback, which nets against nothing on screen (ADR-0009 amendment,
+   from a payback, which nets against nothing on screen (ADR-0009,
    #59/#63). */
 .chip.amount.income { background: var(--income-soft); color: var(--income); }
 .chip.date { background: #eef2f7; color: #334155; }
@@ -202,7 +202,7 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
   padding-top: 1px;
 }
 /* A standalone income renders blue with no leading '−' — distinct from a
-   payback or an over-repaid net, which stay credit green (ADR-0009 amendment,
+   payback or an over-repaid net, which stay credit green (ADR-0009,
    #59/#63). */
 .row.income .amt { color: var(--income); }
 .row.settlement .amt,

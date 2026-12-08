@@ -72,14 +72,14 @@ func (in Intent) Payer() Payer {
 
 // AddPayback is the Intent of logging a payback against parent: the line must be
 // an income, and the saved Income is linked to parent out-of-band — the link is
-// never expressible in the entry text (ADR-0009 amendment, #62).
+// never expressible in the entry text (ADR-0009, #62).
 func AddPayback(parent Expense) Intent {
 	id := parent.ID
 	return Intent{kind: intentAddPayback, linkedExpenseID: &id, parentDescription: parent.Description, shared: parent.Shared}
 }
 
 // EditExpense is the Intent of editing existing as of now. The line must stay an
-// expense — an edit keeps the record's kind (ADR-0009 amendment) — and the
+// expense — an edit keeps the record's kind (ADR-0009) — and the
 // result keeps the record's identity. ok is false when existing is past the
 // edit window (see Editable, ADR-0008): no edit Intent exists for it.
 func EditExpense(existing Expense, now time.Time) (in Intent, ok bool) {
@@ -94,9 +94,9 @@ func EditExpense(existing Expense, now time.Time) (in Intent, ok bool) {
 }
 
 // EditIncome is the Intent of editing existing — a standalone income or a
-// payback — as of now. The line must stay an income (ADR-0009 amendment), and
+// payback — as of now. The line must stay an income (ADR-0009), and
 // the result keeps the record's identity and its parent link, so an edit never
-// re-parents a payback (ADR-0009 §5). ok is false past the edit window (see
+// re-parents a payback (ADR-0009). ok is false past the edit window (see
 // Editable, ADR-0008).
 func EditIncome(existing Income, now time.Time) (in Intent, ok bool) {
 	if !Editable(existing.Date, now) {

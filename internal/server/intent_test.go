@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// AC (#113, ADR-0009 amendment): an edit keeps the record's kind. Saving a line
+// AC (#113, ADR-0009): an edit keeps the record's kind. Saving a line
 // with a leading '+' over an expense is refused at 422 — not converted, and not
 // silently stored with the '+' dropped — and the expense is left unchanged.
 func TestEditExpenseWithIncomeLineRejected(t *testing.T) {

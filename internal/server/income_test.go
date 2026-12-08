@@ -7,7 +7,7 @@ import (
 )
 
 // AC: POST /add with a "+40 …" line and no active link creates a standalone
-// income; it renders blue with no leading '−' (ADR-0009 amendment, #59/#63),
+// income; it renders blue with no leading '−' (ADR-0009, #59/#63),
 // interleaved by date, and the day total is left unchanged by it (ADR-0009).
 func TestAddStandaloneIncomeRendersBlueWithoutMovingTotal(t *testing.T) {
 	ts := newTestServer(t)
@@ -75,7 +75,7 @@ func TestStandaloneIncomeRowWiresKindQualifiedControls(t *testing.T) {
 
 // AC: the live preview of a "+…" line with no active payback link shows a blue
 // "€X.XX" chip with no leading '−', alongside the resolved date/description/
-// account chips (ADR-0009 amendment, #59/#63).
+// account chips (ADR-0009, #59/#63).
 func TestPreviewStandaloneIncomeShowsBlueChip(t *testing.T) {
 	ts := newTestServer(t)
 

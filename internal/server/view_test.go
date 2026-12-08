@@ -27,7 +27,7 @@ func mkIncome(id int64, date, created time.Time, amount int, desc string, link *
 
 // AC: a standalone income interleaves by its own date into the day groups and
 // renders as a blue income row with no leading '−', and the day total is the
-// sum of expenses only — the income does not move it (ADR-0009 amendment,
+// sum of expenses only — the income does not move it (ADR-0009,
 // #59/#63).
 func TestGroupByDayInterleavesIncomeWithoutMovingTotal(t *testing.T) {
 	day := time.Date(2026, 7, 20, 0, 0, 0, 0, time.UTC)
@@ -64,7 +64,7 @@ func TestGroupByDayInterleavesIncomeWithoutMovingTotal(t *testing.T) {
 		t.Errorf("row 0 IsIncome = false, want the most-recent income first")
 	}
 	// No leading '−': a standalone income renders blue, not the payback/net
-	// credit green (ADR-0009 amendment, #59/#63).
+	// credit green (ADR-0009, #59/#63).
 	if g.Rows[0].Amount != "€40.00" {
 		t.Errorf("standalone income amount = %q, want €40.00 (no leading −)", g.Rows[0].Amount)
 	}

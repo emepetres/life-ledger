@@ -57,7 +57,7 @@ sidecar files.
 
 The container image is built the same way (`docker build .`, or `make docker-build`):
 a multi-stage Dockerfile compiles the static binary and drops it into a
-distroless image (ADR-0005).
+distroless image (ADR-0011).
 
 ## Deploy
 

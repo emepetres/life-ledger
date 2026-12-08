@@ -52,7 +52,7 @@ func fronted() expense.Expense {
 	return *e
 }
 
-// TestSubmitAddPayback pins the payback Intent (ADR-0009 amendment, #62): the
+// TestSubmitAddPayback pins the payback Intent (ADR-0009, #62): the
 // line must be an income, and the saved Income is linked to the parent
 // out-of-band — never through the entry text.
 func TestSubmitAddPayback(t *testing.T) {
@@ -118,7 +118,7 @@ func TestSubmitAddIncome(t *testing.T) {
 	}
 }
 
-// TestSubmitEditExpense pins the edit-an-expense Intent (ADR-0009 amendment:
+// TestSubmitEditExpense pins the edit-an-expense Intent (ADR-0009:
 // an edit keeps the record's kind). The result keeps the record's identity, and
 // a line that would turn it into an income is refused, not converted.
 func TestSubmitEditExpense(t *testing.T) {
@@ -172,9 +172,9 @@ func TestSubmitEditExpense(t *testing.T) {
 }
 
 // TestSubmitEditIncome pins the edit-an-income Intent, for a standalone income
-// and for a payback: the line must stay an income (ADR-0009 amendment), the
+// and for a payback: the line must stay an income (ADR-0009), the
 // result keeps the record's identity, and a payback keeps its parent link — an
-// edit never re-parents a payback (ADR-0009 §5).
+// edit never re-parents a payback (ADR-0009).
 func TestSubmitEditIncome(t *testing.T) {
 	parentID := int64(7)
 	standalone := expense.NewIncome(day(2026, 7, 19), 3000, "refund", nil, nil, "+30 refund -2")
