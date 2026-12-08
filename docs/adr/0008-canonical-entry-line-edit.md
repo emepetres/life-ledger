@@ -18,4 +18,4 @@ The canonical renderer and the editable predicate both live in the `expense` pac
 - **`DD/MM/YYYY` in the canonical line** (full year, always). Removes the 12-month cap entirely and needs no guard. Rejected because normal use never edits year-old items; the shorter `DD/MM` is preferred in the box, and the cap is wanted as an explicit product limit anyway.
 - **No guard, accept the >12-month drift.** Simplest, but reintroduces the exact silent date-shift this ADR closes, just more rarely. Rejected.
 
-Ubiquitous language in [CONTEXT.md](../../CONTEXT.md).
+Ubiquitous language in [GLOSSARY.md](../../GLOSSARY.md).

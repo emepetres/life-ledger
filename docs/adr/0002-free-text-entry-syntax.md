@@ -52,4 +52,4 @@ Everything else parses leniently. The philosophy: parse leniently, refuse to sav
 - **`DD/MM` infers the latest past year** — matches the "logged a few days late" reality and effectively retires the `DD/MM/YYYY` form for normal use.
 - **Description required** — an expense with no information is not worth storing; amount-only entry is rejected.
 
-Decided in [issue #4](https://github.com/emepetres/life-ledger/issues/4); domain fields in [ADR 0001](./0001-stored-expense-record-shape.md); ubiquitous language in [CONTEXT.md](../../CONTEXT.md).
+Decided in [issue #4](https://github.com/emepetres/life-ledger/issues/4); domain fields in [ADR 0001](./0001-stored-expense-record-shape.md); ubiquitous language in [GLOSSARY.md](../../GLOSSARY.md).

@@ -1,7 +1,7 @@
 # Life Ledger
 
 Personal expense register — a single free-text line becomes a stored **Expense**
-on the server, listed, edited, and deleted. See [CONTEXT.md](CONTEXT.md) for the
+on the server, listed, edited, and deleted. See [GLOSSARY.md](GLOSSARY.md) for the
 domain language and [issue #9](https://github.com/emepetres/life-ledger/issues/9)
 for the full feature spec.
 
