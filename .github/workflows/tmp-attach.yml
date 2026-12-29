@@ -1,0 +1,40 @@
+# Throwaway: can the factory app's token upload images? Delete with this branch.
+name: tmp-attach
+on:
+  push:
+    branches: [tmp/attach-head]
+permissions: {}
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/create-github-app-token@v3.5.0
+        id: app
+        with:
+          client-id: Iv23ctOCST4eJJcGQcUk
+          private-key: ${{ secrets.FACTORY_APP_KEY }}
+      - env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh --version
+          python3 - <<'PY'
+          import struct, zlib
+          def chunk(t, d):
+              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+          rows = b"".join(b"\0" + b"\x20\x80\xe0" * 200 for _ in range(80))
+          open("test.png", "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 200, 80, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+          PY
+          file test.png
+          set +e
+          url=$(gh issue create --title "Throwaway: factory app attachment test" --body "Temporary test, will be closed.")
+          echo "issue: $url"
+          echo "== plain comment (control)"
+          gh issue comment "$url" --body "Plain comment from the app."; echo "exit: $?"
+          echo "== comment --attach"
+          gh issue comment "$url" --body "Attached from the app." --attach test.png; echo "exit: $?"
+          echo "== pr create --attach"
+          gh pr create --draft --base tmp/attach-base --head tmp/attach-head --title "Throwaway: factory app attachment test" --body "Temporary test. ![after](test.png)" --attach test.png; echo "exit: $?"
+          echo "== PRs from this branch"
+          gh pr list --head tmp/attach-head --state all --json number,url,body
