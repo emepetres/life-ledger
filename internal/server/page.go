@@ -79,9 +79,9 @@ func pagePath(path string, page int) string {
 
 // lastPage is the last page of a tab that has records, and whether the tab has
 // any at all.
-func (s *Server) lastPage(ctx context.Context, shared bool, now time.Time) (page int, any bool, err error) {
-	oldest, any, err := s.store.OldestDate(ctx, shared)
-	if err != nil || !any {
+func (s *Server) lastPage(ctx context.Context, shared bool, now time.Time) (page int, hasRecords bool, err error) {
+	oldest, hasRecords, err := s.store.OldestDate(ctx, shared)
+	if err != nil || !hasRecords {
 		return 1, false, err
 	}
 	return pageOf(oldest, now), true, nil

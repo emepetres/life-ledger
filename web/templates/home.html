@@ -154,6 +154,12 @@
             <script>
               (function () {
                 var input = document.querySelector(".qa-input");
+                {{ if .FocusIfFresh }}
+                // Paging arrives with the list's fragment or through the back
+                // button; focusing then would open the keyboard over the list.
+                var nav = performance.getEntriesByType("navigation")[0];
+                if (!location.hash && !(nav && nav.type === "back_forward")) input.focus();
+                {{ end }}
                 if (input && input.value) {
                   var end = input.value.length;
                   input.focus();
@@ -192,7 +198,7 @@
 </div>
 {{ else if not .Groups }}
 <div class="empty">
-  <p>No expenses in this period</p>
+  <p>No expenses in this period.</p>
 </div>
 {{ else }} {{ range .Groups }}
 <div class="daygroup">

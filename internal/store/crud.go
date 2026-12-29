@@ -50,7 +50,7 @@ func (s *Store) Create(ctx context.Context, e *expense.Expense) error {
 
 // List returns every stored expense, newest first — ordered by date descending
 // then id descending, so entries within a day come back most-recently-added
-// first. This is the natural order for the day-grouped list view (ADR-0003).
+// first. It feeds the Shared balance; the list view reads a page with ListWindow.
 func (s *Store) List(ctx context.Context) ([]expense.Expense, error) {
 	return s.queryExpenses(ctx, `SELECT `+columns+` FROM expense ORDER BY date DESC, id DESC`)
 }

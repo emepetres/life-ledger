@@ -53,8 +53,12 @@ type homeView struct {
 	HasRecords bool
 	// Pager is the navigation below the list.
 	Pager pagerView
-	// Autofocus puts the cursor in the entry box on load.
+	// Autofocus puts the cursor in the entry box on load: while editing, adding a
+	// Payback or with a line already in the box.
 	Autofocus bool
+	// FocusIfFresh does so only if the page was opened afresh, not reached by
+	// paging or the back button.
+	FocusIfFresh bool
 	// Notice is a one-line message shown above the list — set when a payback's
 	// parent expense no longer exists.
 	Notice string
@@ -493,7 +497,7 @@ func settlementDirection(payer expense.Payer) string {
 // inSharedTab reports whether an expense belongs to the Shared tab.
 func inSharedTab(e expense.Expense) bool { return e.Shared || e.Settlement }
 
-// bucketIncomes is the in-memory stitch behind "two bulk reads, one stitch"
+// bucketIncomes is the in-memory stitch behind "two reads, one stitch"
 // (ADR-0009): it buckets the incomes by their linked_expense_id, so each expense
 // can attach its paybacks; a nil link is a standalone income, returned apart.
 func bucketIncomes(incomes []expense.Income) (paybacks map[int64][]expense.Income, standalone []expense.Income) {

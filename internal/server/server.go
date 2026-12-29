@@ -354,11 +354,11 @@ func (s *Server) sharedBalance(ctx context.Context) (expense.Balance, error) {
 // last one with records when that is past the end, grouped by day, plus the
 // navigation to the other pages.
 func (s *Server) loadPage(ctx context.Context, v *homeView, now time.Time) error {
-	last, any, err := s.lastPage(ctx, v.Shared, now)
+	last, hasRecords, err := s.lastPage(ctx, v.Shared, now)
 	if err != nil {
 		return err
 	}
-	v.HasRecords = any
+	v.HasRecords = hasRecords
 	v.Page = min(max(v.Page, 1), last)
 
 	window := pageWindow(v.Shared, v.Page, now)
@@ -412,10 +412,11 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 		return
 	}
 	v.CancelPath = pagePath(tabPath(v.Intent), v.Page)
-	// Paging must not focus the box: it would open the keyboard over the list.
-	// The way back to page 1 carries the list's fragment, and browsers skip
-	// autofocus on a URL with one.
-	v.Autofocus = v.Page == 1 || v.Raw != "" || v.Intent.IsEdit() || v.Intent.AddsPayback()
+	// Paging must not focus the box: it would open the keyboard over the list. Only
+	// the browser can tell page 1 opened afresh from page 1 reached by paging, so
+	// there the page's script decides.
+	v.Autofocus = v.Raw != "" || v.Intent.IsEdit() || v.Intent.AddsPayback()
+	v.FocusIfFresh = !v.Autofocus && v.Page == 1
 	v.Preview = buildPreview(v.Raw, v.Intent, expense.Submit(v.Intent, v.Raw, now), false, v.CancelPath)
 	s.render(w, status, v)
 }

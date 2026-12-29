@@ -190,6 +190,10 @@ func TestEmptyPageKeepsItsButtons(t *testing.T) {
 	_, body = getAs(t, javi, ts, "/?page=2")
 	wantIn(t, body, "No expenses in this period", newerLabel, olderLabel, "24 Mar – 22 May 2026")
 	wantOut(t, body, "No expenses yet")
+
+	seedExpense(t, st, 1, "recent", false)
+	_, body = getAs(t, javi, ts, "/?page=2")
+	wantIn(t, body, "No expenses in this period", newerLabel, olderLabel)
 }
 
 func TestNoPagerWhenEverythingFitsOnPageOne(t *testing.T) {
@@ -233,21 +237,28 @@ func TestYearsInHeadersAndRange(t *testing.T) {
 	wantIn(t, p4, "Tue 23 Dec 2025</span>", "24 Nov 2025 – 22 Jan 2026")
 }
 
-// Paging leaves the entry box unfocused, so no keyboard opens over the list;
-// editing and adding a Payback focus it on whatever page they are.
-func TestPagingDoesNotFocusTheEntryBox(t *testing.T) {
+// Editing and adding a Payback focus the entry box on whatever page they are. A
+// list page never carries autofocus; page 1 leaves it to a script, which skips it
+// when the page was reached by paging.
+func TestOnlyFormsAutofocusTheEntryBox(t *testing.T) {
 	ts, st := newTwoUserServer(t)
 	javi := as(t, ts, javiPassword)
 	id := seedExpense(t, st, 70, "old", false)
-	for path, want := range map[string]bool{
-		"/":                                 true,
-		"/?page=2":                          false,
-		fmt.Sprintf("/edit/expense/%d", id): true,
-		fmt.Sprintf("/payback/%d", id):      true,
+	for _, tc := range []struct {
+		path              string
+		autofocus, script bool
+	}{
+		{"/", false, true},
+		{"/?page=2", false, false},
+		{fmt.Sprintf("/edit/expense/%d", id), true, false},
+		{fmt.Sprintf("/payback/%d", id), true, false},
 	} {
-		_, body := getAs(t, javi, ts, path)
-		if got := regexp.MustCompile(`\sautofocus\s`).MatchString(body); got != want {
-			t.Errorf("GET %s: autofocus = %v, want %v", path, got, want)
+		_, body := getAs(t, javi, ts, tc.path)
+		if got := regexp.MustCompile(`\sautofocus\s`).MatchString(body); got != tc.autofocus {
+			t.Errorf("GET %s: autofocus = %v, want %v", tc.path, got, tc.autofocus)
+		}
+		if got := strings.Contains(body, "back_forward"); got != tc.script {
+			t.Errorf("GET %s: focus script = %v, want %v", tc.path, got, tc.script)
 		}
 	}
 }

@@ -75,7 +75,8 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      page of the tab: page.go cuts it into windows of 60
                      calendar days back from today (`?page=N`, none for page 1,
                      which is open towards the future), and works out from a
-                     record's date the page every action returns to. The Shared
+                     record's date the page its actions return to (page 1
+                     after deleting a Forgiveness). The Shared
                      balance still covers the whole history. (ADR-0009)
 web/                 go:embed'd assets: templates/ (html/template sources) and
                      static/vendor/ (the version-pinned htmx script — no CDN).
