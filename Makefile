@@ -7,7 +7,7 @@ export CGO_ENABLED = 0
 
 IMAGE := life-ledger
 
-.PHONY: run build test vet fmt clean hash-password docker-build
+.PHONY: run build check fmt-check test vet fmt clean hash-password docker-build
 
 ## run: start the server locally (one command, no external services).
 run:
@@ -24,6 +24,18 @@ build:
 ## docker-build: build the production container image (same artifact CD ships).
 docker-build:
 	docker build -t $(IMAGE):local .
+
+## check: everything a change must pass; CI and the software factory run it too.
+check: fmt-check vet test
+
+## fmt-check: fail if any Go source is not gofmt-clean.
+fmt-check:
+	@unformatted="$$(gofmt -l .)"; \
+	if [ -n "$$unformatted" ]; then \
+		echo "These files are not gofmt-clean (fix with 'make fmt'):"; \
+		echo "$$unformatted"; \
+		exit 1; \
+	fi
 
 ## test: run the full test suite.
 test:
