@@ -193,7 +193,7 @@ func TestEditIncomeGuards404And403(t *testing.T) {
 	ids := strconv.FormatInt(id, 10)
 
 	// The list omits its Edit link but keeps the Delete control.
-	_, home := get(t, ts, "/")
+	_, home := get(t, ts, "/?page=99")
 	if strings.Contains(home, "/edit/income/"+ids) {
 		t.Errorf("list should omit the Edit link for a too-old income; got:\n%s", home)
 	}

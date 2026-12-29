@@ -42,8 +42,19 @@ type homeView struct {
 	// would swap in. It is non-interactive here — the save control stays enabled
 	// so a no-JS submit still reaches the server-side gate.
 	Preview previewView
-	// Groups is the list, newest day first, each with its rows and day total.
+	// Page is the page of the tab being shown, from 1. A caller of renderHome sets
+	// the one it wants, zero meaning the first; one past the end becomes the last.
+	Page int
+	// Groups is that page of the list, newest day first, each with its rows and day
+	// total.
 	Groups []dayGroup
+	// HasRecords is whether the tab has any record at all, which tells an empty
+	// page from an empty tab.
+	HasRecords bool
+	// Pager is the navigation below the list.
+	Pager pagerView
+	// Autofocus puts the cursor in the entry box on load.
+	Autofocus bool
 	// Notice is a one-line message shown above the list — set when a payback's
 	// parent expense no longer exists.
 	Notice string
@@ -51,9 +62,9 @@ type homeView struct {
 	// shared expenses and settlements, opens with the Balance, and its form posts
 	// a hidden tab=shared so /preview and /add know which tab the line belongs to.
 	Shared bool
-	// TabPath is where the page's own tab lives ("/" or "/shared"): the target of
-	// the cancel links and the active tab.
-	TabPath string
+	// CancelPath is where leaving the edit or payback form returns to: the page
+	// being shown, which is the record's own.
+	CancelPath string
 	// ShowTabs gates the tab navigation: Carla has no ordinary tab to link to.
 	ShowTabs bool
 	// Balance is who owes whom, shown at the top of the Shared tab.
@@ -150,8 +161,8 @@ type previewView struct {
 	// for interactive (htmx) renders so a no-JS page keeps the control usable and
 	// leans on the server-side gate.
 	DisableSave bool
-	// TabPath is the tab the cancel link returns to ("/" or "/shared").
-	TabPath string
+	// CancelPath is the page the cancel link returns to.
+	CancelPath string
 	// Editing relabels the save control ("Save changes" vs "Add") and reveals the
 	// cancel affordance. It travels on the preview because the save control lives
 	// in the swapped-in fragment, so live /preview swaps during an edit must keep
@@ -166,11 +177,11 @@ type previewView struct {
 // submitted under carries the rest of the chrome: an edit relabels the save
 // control and reveals the cancel affordance, and a payback — added or edited —
 // previews a '+' line as the green '−' credit rather than a blue standalone
-// income (ADR-0009, #59/#63).
-func buildPreview(raw string, in expense.Intent, sub expense.Submission, interactive bool) previewView {
+// income (ADR-0009, #59/#63). cancelPath is where the cancel affordance leads.
+func buildPreview(raw string, in expense.Intent, sub expense.Submission, interactive bool, cancelPath string) previewView {
 	editing := in.IsEdit()
 	if strings.TrimSpace(raw) == "" {
-		return previewView{Empty: true, DisableSave: interactive, Editing: editing, TabPath: tabPath(in)}
+		return previewView{Empty: true, DisableSave: interactive, Editing: editing, CancelPath: cancelPath}
 	}
 	p := sub.Parsed
 	account, isDefault := accountDisplay(p.Account)
@@ -185,7 +196,7 @@ func buildPreview(raw string, in expense.Intent, sub expense.Submission, interac
 		AccountDefault: isDefault,
 		Errors:         errorMessages(p.Errors, in),
 		Editing:        editing,
-		TabPath:        tabPath(in),
+		CancelPath:     cancelPath,
 	}
 	if p.HasAmount {
 		if v.IsPayback {
@@ -216,7 +227,8 @@ func accountDisplay(account string) (label string, isDefault bool) {
 
 // dayGroup is one day's worth of rows under a per-day header.
 type dayGroup struct {
-	// Label is the day header, e.g. "Fri 17 Jul".
+	// Label is the day header, e.g. "Fri 17 Jul", with the year when it is not the
+	// current one.
 	Label string
 	// Rel is "Today" or "Yesterday" for those days, else empty.
 	Rel string
@@ -310,6 +322,8 @@ type paybackView struct {
 const (
 	// dayLabelLayout renders a day header like "Fri 17 Jul".
 	dayLabelLayout = "Mon 2 Jan"
+	// dayYearLabelLayout is the header of a day outside the current year.
+	dayYearLabelLayout = "Mon 2 Jan 2006"
 	// dayKeyLayout groups rows by calendar day regardless of any clock fields.
 	dayKeyLayout = "2006-01-02"
 )
@@ -453,7 +467,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 	for _, it := range feed {
 		key := it.date.Format(dayKeyLayout)
 		if len(groups) == 0 || key != curKey {
-			groups = append(groups, dayGroup{Label: it.date.Format(dayLabelLayout), Rel: relativeDay(it.date, now)})
+			groups = append(groups, dayGroup{Label: dayLabel(it.date, now), Rel: relativeDay(it.date, now)})
 			curKey = key
 			curTotal = 0
 		}
@@ -474,38 +488,6 @@ func settlementDirection(payer expense.Payer) string {
 		return "Carla → Javi"
 	}
 	return "Javi → Carla"
-}
-
-// tabRecords picks what a tab lists from every stored record. The Shared tab
-// shows the shared expenses, the settlements (both the expense and income kind),
-// and the paybacks of a shared expense; the ordinary tab shows the rest — the
-// non-shared, non-settlement expenses and the incomes outside settlements and
-// shared paybacks. A payback follows its parent expense.
-func tabRecords(expenses []expense.Expense, incomes []expense.Income, shared bool) ([]expense.Expense, []expense.Income) {
-	parentShared := make(map[int64]bool, len(expenses))
-	var es []expense.Expense
-	for _, e := range expenses {
-		parentShared[e.ID] = e.Shared
-		if inSharedTab(e) == shared {
-			es = append(es, e)
-		}
-	}
-	var is []expense.Income
-	for _, i := range incomes {
-		switch {
-		case i.Settlement:
-			if shared {
-				is = append(is, i)
-			}
-		case i.LinkedExpenseID != nil:
-			if parentShared[*i.LinkedExpenseID] == shared {
-				is = append(is, i)
-			}
-		case !shared:
-			is = append(is, i)
-		}
-	}
-	return es, is
 }
 
 // inSharedTab reports whether an expense belongs to the Shared tab.
@@ -571,6 +553,14 @@ func accountLabel(account *string) string {
 	}
 	label, _ := accountDisplay(tag)
 	return label
+}
+
+// dayLabel is a day header's date, naming the year only when it isn't now's.
+func dayLabel(d, now time.Time) string {
+	if d.Year() != now.Year() {
+		return d.Format(dayYearLabelLayout)
+	}
+	return d.Format(dayLabelLayout)
 }
 
 // relativeDay names today and yesterday so the list's newest headers read as

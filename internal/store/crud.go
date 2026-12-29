@@ -52,8 +52,12 @@ func (s *Store) Create(ctx context.Context, e *expense.Expense) error {
 // then id descending, so entries within a day come back most-recently-added
 // first. This is the natural order for the day-grouped list view (ADR-0003).
 func (s *Store) List(ctx context.Context) ([]expense.Expense, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+columns+` FROM expense ORDER BY date DESC, id DESC`)
+	return s.queryExpenses(ctx, `SELECT `+columns+` FROM expense ORDER BY date DESC, id DESC`)
+}
+
+// queryExpenses runs a query selecting the expense columns and scans every row.
+func (s *Store) queryExpenses(ctx context.Context, query string, args ...any) ([]expense.Expense, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing expenses: %w", err)
 	}

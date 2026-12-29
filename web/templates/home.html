@@ -128,7 +128,7 @@
               <span class="chip link"
                 >Payback for {{ .Intent.ParentDescription }}</span
               >
-              <a class="ghost cancel" href="{{ .TabPath }}">Cancel</a>
+              <a class="ghost cancel" href="{{ .CancelPath }}">Cancel</a>
             </div>
             {{ end }}
             <input
@@ -138,7 +138,7 @@
               value="{{ .Raw }}"
               placeholder="{{ if .Shared }}12.50 dinner @home  -1{{ else }}12.50 lunch @work  -1{{ end }}"
               aria-label="Expense entry"
-              autofocus
+              {{ if .Autofocus }}autofocus{{ end }}
               autocapitalize="off"
               enterkeyhint="done"
               hx-post="/preview"
@@ -170,19 +170,29 @@
           </p>
         </section>
 
-        <section class="list" aria-label="{{ if .Shared }}Shared expenses{{ else }}Expenses{{ end }}">
+        <section class="list" id="list" aria-label="{{ if .Shared }}Shared expenses{{ else }}Expenses{{ end }}">
           {{ if .Notice }}
           <p class="notice" role="status">{{ .Notice }}</p>
-          {{ end }}  {{ template "list" . }}
+          {{ end }}  {{ template "list" . }} {{ template "pager" .Pager }}
         </section>
       </div>
     </div>
   </body>
 </html>
-{{ define "list" }} {{ if not .Groups }}
+{{ define "pager" }} {{ if .Range }}
+<nav class="pager" aria-label="Pages">
+  {{ if .Newer }}<a class="ghost newer" href="{{ .Newer }}">← Newer</a>{{ end }}
+  <span class="range">{{ .Range }}</span>
+  {{ if .Older }}<a class="ghost older" href="{{ .Older }}">Older →</a>{{ end }}
+</nav>
+{{ end }} {{ end }} {{ define "list" }} {{ if not .HasRecords }}
 <div class="empty">
   <p>No expenses yet.</p>
   <p>{{ if .Shared }}Add the first shared one above. It's split 50/50.{{ else }}Type one above, like <b>12.50 lunch @work</b>.{{ end }}</p>
+</div>
+{{ else if not .Groups }}
+<div class="empty">
+  <p>No expenses in this period</p>
 </div>
 {{ else }} {{ range .Groups }}
 <div class="daygroup">
@@ -363,6 +373,6 @@
   <button class="primary" type="submit" {{ if .DisableSave }} disabled{{ end }}>
     {{ if .Editing }}Save changes{{ else }}Add{{ end }}
   </button>
-  {{ if .Editing }}<a class="ghost cancel" href="{{ .TabPath }}">Cancel</a>{{ end }}
+  {{ if .Editing }}<a class="ghost cancel" href="{{ .CancelPath }}">Cancel</a>{{ end }}
 </div>
 {{ end }}
