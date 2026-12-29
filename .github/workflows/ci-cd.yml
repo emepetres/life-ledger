@@ -136,6 +136,7 @@ jobs:
               .github/workflows/ghcr-cleanup.yml) ;;
               .agents/*) ;;
               .claude/*) ;;
+              skills-lock.json) ;;
               manual-process-samples/*) ;;
               *) image=true; break ;;
             esac
