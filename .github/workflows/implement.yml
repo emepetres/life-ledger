@@ -1,0 +1,21 @@
+# Adding the label `agent:implement` to an issue has the software factory build
+# it and open a draft pull request. The task lives in emepetres/factory.
+name: implement
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  implement:
+    # Ignores any other label.
+    uses: emepetres/factory/.github/workflows/implement.yml@main
+    with:
+      check: make check
+    secrets:
+      HARNESS_CREDENTIAL: ${{ secrets.HARNESS_CREDENTIAL }}
+      FACTORY_APP_KEY: ${{ secrets.FACTORY_APP_KEY }}
