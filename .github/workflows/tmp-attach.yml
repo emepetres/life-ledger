@@ -28,13 +28,10 @@ jobs:
           PY
           file test.png
           set +e
-          url=$(gh issue create --title "Throwaway: factory app attachment test" --body "Temporary test, will be closed.")
-          echo "issue: $url"
-          echo "== plain comment (control)"
-          gh issue comment "$url" --body "Plain comment from the app."; echo "exit: $?"
-          echo "== comment --attach"
-          gh issue comment "$url" --body "Attached from the app." --attach test.png; echo "exit: $?"
-          echo "== pr create --attach"
-          gh pr create --draft --base tmp/attach-base --head tmp/attach-head --title "Throwaway: factory app attachment test" --body "Temporary test. ![after](test.png)" --attach test.png; echo "exit: $?"
-          echo "== PRs from this branch"
-          gh pr list --head tmp/attach-head --state all --json number,url,body
+          echo "== contents write"
+          gh api -X POST "repos/$GH_REPO/git/refs" -f ref=refs/heads/tmp/attach-app -f sha="$GITHUB_SHA" --jq .ref; echo "exit: $?"
+          echo "== pr create without --attach"
+          gh pr create --draft --base tmp/attach-base --head tmp/attach-head --title "Throwaway: factory app attachment test" --body "Temporary test."; echo "exit: $?"
+          echo "== raw upload"
+          id=$(gh api "repos/$GH_REPO" --jq .id)
+          curl -s -w '\nHTTP %{http_code}\n' -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: image/png" --data-binary @test.png "https://uploads.github.com/user-attachments/assets?name=test.png&content_type=image/png&repository_id=$id"
