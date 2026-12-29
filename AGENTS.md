@@ -1,3 +1,11 @@
+## Check
+
+Run `make check` before every commit; it must pass. It runs gofmt, `go vet` and
+the tests, and CI runs the same command.
+
+To start the app and sign in, for example to take screenshots, see
+`docs/agents/running-the-app.md`.
+
 ## Agent skills
 
 ### Issue tracker
@@ -21,4 +29,6 @@ Update `docs/architecture.md` when adding or moving a module.
 When creating or updating documentation in this repo, write shell scripts in
 **PowerShell Core (`pwsh`)** — the target runtime is Windows. Use ```pwsh fenced
 code blocks, not `bash`/`sh`/`shell`. **Exception:** commands that run _on_ the
-home mini-PC (Proxmox host or the `life-ledger` guest, ADR-0011) are `bash`.
+home mini-PC (Proxmox host or the `life-ledger` guest, ADR-0011) and
+`docs/agents/running-the-app.md`, which agents also follow on Linux runners, are
+`bash`.

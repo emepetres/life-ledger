@@ -1,0 +1,13 @@
+# Prepares a runner to build and check Life Ledger. Used by the `test` job in
+# ci-cd.yml and by the software factory (emepetres/factory) before its agent runs.
+# Check out the repo first.
+name: setup
+description: Install Go at the version in go.mod, with its cache
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: go.mod
+        cache: true
