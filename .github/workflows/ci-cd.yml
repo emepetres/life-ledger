@@ -30,7 +30,9 @@ on:
 jobs:
   test:
     name: test
-    runs-on: ubuntu-latest
+    # Same image as the software factory's implement task (emepetres/factory), so
+    # its runs can restore the Go cache this job saves on main. Change both together.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
