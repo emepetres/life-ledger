@@ -82,6 +82,7 @@ system — modules, request flow, and deployment topology — is in
 
 ```pwsh
 make test         # or: go test ./...
+make check        # what CI runs: gofmt, go vet and the tests
 ```
 
 Correctness lives at two seams (see the spec): pure-function parser unit tests

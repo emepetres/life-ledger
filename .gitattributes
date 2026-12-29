@@ -7,7 +7,8 @@
 * text=auto
 
 # Be explicit for the languages/formats we own, so they are always LF in-repo.
-*.go     text
+# gofmt lists CRLF files, so Go sources are LF on Windows too (`make check`).
+*.go     text eol=lf
 *.mod    text
 *.sum    text
 *.sql    text
