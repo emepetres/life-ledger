@@ -273,7 +273,7 @@ func splitDecimal(tok string) (intPart, fracPart string, hasFrac bool) {
 //     29/02 aside, one a year old or more).
 //   - "DD/MM"       -> the most recent occurrence at or before today, rolling
 //     back a year when this year's occurrence is still in the future. 29/02
-//     goes back to the last leap year, even past a year (see lastLeapDay).
+//     is the last 29 February that exists, even past a year (see lastLeapDay).
 //
 // The token is assumed to have matched isDateToken.
 func resolveDate(tok string, today time.Time) time.Time {

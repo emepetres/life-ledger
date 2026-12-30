@@ -296,10 +296,10 @@ func TestParseLeapDayResolution(t *testing.T) {
 		{"29/02", day(2030, 7, 21), day(2028, 2, 29)},
 		{"29/02", day(2028, 2, 28), day(2024, 2, 29)}, // this year's is still ahead
 		{"29/02", day(2103, 7, 21), day(2096, 2, 29)}, // 2100 is not a leap year
-		{"28/02", day(2029, 2, 27), day(2028, 2, 28)}, // unchanged
-		{"01/03", day(2029, 2, 28), day(2028, 3, 1)},  // unchanged
-		{"01/03", day(2028, 2, 29), day(2027, 3, 1)},  // unchanged
-		{"31/12", day(2029, 1, 1), day(2028, 12, 31)}, // unchanged
+		{"28/02", day(2029, 2, 27), day(2028, 2, 28)}, // ordinary roll-back
+		{"01/03", day(2029, 2, 28), day(2028, 3, 1)},  // ordinary roll-back
+		{"01/03", day(2028, 2, 29), day(2027, 3, 1)},  // ordinary roll-back
+		{"31/12", day(2029, 1, 1), day(2028, 12, 31)}, // ordinary roll-back
 	}
 	for _, tt := range tests {
 		t.Run(tt.token+" on "+tt.today.Format("2006-01-02"), func(t *testing.T) {
