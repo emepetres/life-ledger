@@ -173,7 +173,8 @@ func (e entry) entryLineParts(amount string) []string {
 // edit re-parses its canonical entry line (see EntryLine), whose year-less
 // "DD/MM" date only re-parses back to the same day while that day is strictly
 // less than a year old: a date exactly one year ago resolves to this year's
-// occurrence (which is at or before now) and so would drift. Editing is capped
+// occurrence (which is at or before now) and so would drift. (29/02 keeps its
+// date for longer, ADR-0002, but gets the same cap.) Editing is capped
 // there — editable iff date is strictly after the same calendar day one year
 // before today. This cutoff is deliberately the "DD/MM" round-trip boundary
 // (ADR-0008) — loosen it and EntryLine starts drifting, which is why the two
