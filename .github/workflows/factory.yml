@@ -9,8 +9,24 @@ on:
   pull_request:
     types: [labeled]
 
-# The ceiling for every task. Each one narrows it to what it uses.
-permissions: read-all
+# The ceiling for every task. Each one narrows it to what it uses. It writes only
+# to move labels, and reads everything, so that a new task finds what it needs.
+permissions:
+  issues: write
+  pull-requests: write
+  actions: read
+  artifact-metadata: read
+  attestations: read
+  checks: read
+  code-quality: read
+  contents: read
+  deployments: read
+  discussions: read
+  packages: read
+  pages: read
+  security-events: read
+  statuses: read
+  vulnerability-alerts: read
 
 jobs:
   factory:
