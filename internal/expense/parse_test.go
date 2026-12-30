@@ -293,3 +293,27 @@ func TestParseIsPure(t *testing.T) {
 		t.Errorf("Parse mutated injected today: %s != %s", today, before)
 	}
 }
+
+// TestParseDateIsZoneFree pins that a parsed date is the same value the store
+// reads back (UTC midnight) whatever zone "now" is in, so fresh and stored
+// records compare by calendar day. "now" is just past midnight in Madrid, when
+// UTC is still on the day before: the user's day wins.
+func TestParseDateIsZoneFree(t *testing.T) {
+	madrid, err := time.LoadLocation("Europe/Madrid")
+	if err != nil {
+		t.Fatalf("loading Europe/Madrid: %v", err)
+	}
+	now := time.Date(2026, 10, 5, 0, 30, 0, 0, madrid)
+
+	for raw, want := range map[string]time.Time{
+		"5 coffee":           day(2026, 10, 5),
+		"5 coffee -1":        day(2026, 10, 4),
+		"5 coffee 5/10":      day(2026, 10, 5),
+		"5 coffee 6/10":      day(2025, 10, 6),
+		"5 coffee 5/10/2025": day(2025, 10, 5),
+	} {
+		if got := expense.Parse(raw, now).Date; got != want {
+			t.Errorf("Parse(%q).Date = %v, want %v", raw, got, want)
+		}
+	}
+}

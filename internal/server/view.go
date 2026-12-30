@@ -310,8 +310,6 @@ type paybackView struct {
 const (
 	// dayLabelLayout renders a day header like "Fri 17 Jul".
 	dayLabelLayout = "Mon 2 Jan"
-	// dayKeyLayout groups rows by calendar day regardless of any clock fields.
-	dayKeyLayout = "2006-01-02"
 )
 
 // feedItem is one entry in the interleaved list feed before day grouping: its
@@ -389,7 +387,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 			row.Paybacks = views
 		}
 		feed = append(feed, feedItem{
-			date:      e.Date,
+			date:      expense.CalendarDay(e.Date),
 			createdAt: e.CreatedAt,
 			cost:      cost,
 			row:       row,
@@ -401,7 +399,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 			direction = settlementDirection(expense.Carla)
 		}
 		feed = append(feed, feedItem{
-			date:      i.Date,
+			date:      expense.CalendarDay(i.Date),
 			createdAt: i.CreatedAt,
 			cost:      0, // a standalone income does not move the day total
 			row: rowView{
@@ -425,7 +423,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 	// record only, with no cost, so it never moves its day's total (ADR-0016).
 	for _, f := range forgivenesses {
 		feed = append(feed, feedItem{
-			date:      f.Date,
+			date:      expense.CalendarDay(f.Date),
 			createdAt: f.CreatedAt,
 			cost:      0,
 			row: rowView{
@@ -448,13 +446,12 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 	})
 
 	var groups []dayGroup
-	var curKey string
+	var curDay time.Time
 	var curTotal int
 	for _, it := range feed {
-		key := it.date.Format(dayKeyLayout)
-		if len(groups) == 0 || key != curKey {
+		if len(groups) == 0 || !it.date.Equal(curDay) {
 			groups = append(groups, dayGroup{Label: it.date.Format(dayLabelLayout), Rel: relativeDay(it.date, now)})
-			curKey = key
+			curDay = it.date
 			curTotal = 0
 		}
 		g := &groups[len(groups)-1]
@@ -576,12 +573,11 @@ func accountLabel(account *string) string {
 // relativeDay names today and yesterday so the list's newest headers read as
 // people say them; older days keep only their date.
 func relativeDay(d, now time.Time) string {
-	y, m, day := now.Date()
-	today := time.Date(y, m, day, 0, 0, 0, 0, d.Location())
+	d, today := expense.CalendarDay(d), expense.CalendarDay(now)
 	switch {
-	case d.Format(dayKeyLayout) == today.Format(dayKeyLayout):
+	case d.Equal(today):
 		return "Today"
-	case d.Format(dayKeyLayout) == today.AddDate(0, 0, -1).Format(dayKeyLayout):
+	case d.Equal(today.AddDate(0, 0, -1)):
 		return "Yesterday"
 	}
 	return ""

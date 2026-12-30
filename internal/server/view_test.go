@@ -196,3 +196,37 @@ func TestGroupByDayNoPaybacksLeavesRowPlain(t *testing.T) {
 		t.Errorf("day total = %q, want €60.00", groups[0].Total)
 	}
 }
+
+// Records of one calendar day form one group, newest first, even when their
+// dates are midnights in different zones; "Today" and "Yesterday" follow the
+// clock's own calendar day (#114).
+func TestGroupByDayIgnoresTimeZones(t *testing.T) {
+	madrid, err := time.LoadLocation("Europe/Madrid")
+	if err != nil {
+		t.Fatalf("loading Europe/Madrid: %v", err)
+	}
+	// Just past midnight in Madrid: still 4 October in UTC.
+	now := time.Date(2026, 10, 5, 0, 30, 0, 0, madrid)
+	stored := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC)
+	local := time.Date(2026, 10, 5, 0, 0, 0, 0, madrid)
+	created := time.Date(2026, 10, 5, 8, 0, 0, 0, time.UTC)
+
+	groups := groupByDay([]expense.Expense{
+		mkExpense(3, stored, created, 1000, "older"),
+		mkExpense(2, local, created.Add(time.Hour), 2000, "newer"),
+		mkExpense(1, stored.AddDate(0, 0, -1), created, 500, "day before"),
+	}, nil, nil, now)
+
+	if len(groups) != 2 {
+		t.Fatalf("groups = %d, want 2", len(groups))
+	}
+	if groups[0].Rel != "Today" || groups[1].Rel != "Yesterday" {
+		t.Errorf("Rel = %q, %q; want Today, Yesterday", groups[0].Rel, groups[1].Rel)
+	}
+	if groups[0].Total != "€30.00" {
+		t.Errorf("today's total = %q, want €30.00", groups[0].Total)
+	}
+	if got := groups[0].Rows[0].Description; got != "newer" {
+		t.Errorf("first row = %q, want the most recently added", got)
+	}
+}
