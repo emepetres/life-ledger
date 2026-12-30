@@ -146,11 +146,12 @@
               hx-target="#preview"
               hx-swap="innerHTML"
             />
-            <!-- Caret-to-end: when the box loads pre-filled (payback start's
+            <!-- Two focus jobs. On page 1, focus the box unless the page was
+                 reached by paging. And caret-to-end: when the box loads pre-filled (payback start's
                  leading '+', or the edit flow's canonical line, ADR-0009/#62),
                  the caret otherwise lands at the start, forcing the user to
                  move it before typing. No dependency needed — this is the only
-                 place that needs it, and there is no CSP to work around. -->
+                 place that needs them, and there is no CSP to work around. -->
             <script>
               (function () {
                 var input = document.querySelector(".qa-input");
