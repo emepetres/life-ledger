@@ -269,10 +269,11 @@ func splitDecimal(tok string) (intPart, fracPart string, hasFrac bool) {
 
 // resolveDate turns a date token into a calendar day relative to today.
 //   - "-N"          -> today minus N days.
-//   - "DD/MM/YYYY"  -> that exact day (the only way to name a future or
-//     more-than-a-year-old date).
+//   - "DD/MM/YYYY"  -> that exact day (the only way to name a future date or,
+//     29/02 aside, one a year old or more).
 //   - "DD/MM"       -> the most recent occurrence at or before today, rolling
-//     back a year when this year's occurrence is still in the future.
+//     back a year when this year's occurrence is still in the future. 29/02
+//     goes back to the last leap year, even past a year (see lastLeapDay).
 //
 // The token is assumed to have matched isDateToken.
 func resolveDate(tok string, today time.Time) time.Time {
@@ -289,11 +290,26 @@ func resolveDate(tok string, today time.Time) time.Time {
 	m := dayMonthRe.FindStringSubmatch(tok)
 	day, _ := strconv.Atoi(m[1])
 	month, _ := strconv.Atoi(m[2])
+	if day == 29 && month == int(time.February) {
+		return lastLeapDay(today)
+	}
 	candidate := time.Date(today.Year(), time.Month(month), day, 0, 0, 0, 0, today.Location())
 	if candidate.After(today) {
 		candidate = candidate.AddDate(-1, 0, 0)
 	}
 	return candidate
+}
+
+// lastLeapDay returns the most recent 29 February at or before today. It skips
+// non-leap years, where time.Date would normalise 29 February to 1 March and
+// silently move a record's date on edit (ADR-0008).
+func lastLeapDay(today time.Time) time.Time {
+	for year := today.Year(); ; year-- {
+		d := time.Date(year, time.February, 29, 0, 0, 0, 0, today.Location())
+		if d.Month() == time.February && !d.After(today) {
+			return d
+		}
+	}
 }
 
 // dateOnly strips the clock fields, keeping the calendar day in t's location.

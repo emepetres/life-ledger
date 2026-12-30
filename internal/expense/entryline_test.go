@@ -164,6 +164,25 @@ func TestEntryLineRoundTrips(t *testing.T) {
 	}
 }
 
+// TestLeapDayEntryLineRoundTrips walks every day a record dated 29 February is
+// editable: its canonical entry line must keep the date on each of them, also in
+// the January and February of the following, non-leap year (ADR-0008).
+func TestLeapDayEntryLineRoundTrips(t *testing.T) {
+	leapDay := day(2028, 2, 29)
+	line := expense.NewExpense(leapDay, 1000, "lunch", nil, false, "").EntryLine()
+
+	now := leapDay
+	for ; expense.Editable(leapDay, now); now = now.AddDate(0, 0, 1) {
+		if got := expense.Parse(line, now); !got.OK() || !got.Date.Equal(leapDay) {
+			t.Errorf("Parse(%q, %s) = %s, errors %v; want 2028-02-29",
+				line, now.Format("2006-01-02"), got.Date.Format("2006-01-02"), got.Errors)
+		}
+	}
+	if want := day(2029, 3, 1); !now.Equal(want) {
+		t.Errorf("first non-editable day = %s, want %s", now.Format("2006-01-02"), want.Format("2006-01-02"))
+	}
+}
+
 // TestIncomeEntryLineRoundTrips mirrors the expense invariant for incomes: an
 // income's canonical entry line re-parses (within the editable window) to
 // IsIncome with the same fields and never a split (ADR-0009). LinkedExpenseID is
