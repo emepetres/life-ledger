@@ -229,11 +229,8 @@ func sharedTab(r *http.Request) bool {
 	return isCarla(r) || r.PostFormValue("tab") == tabShared
 }
 
-// tabPath is the tab an Intent belongs to.
-func tabPath(in expense.Intent) string { return pathOfTab(in.IsShared()) }
-
-// pathOfTab is the path of the Shared tab, or of the ordinary one.
-func pathOfTab(shared bool) string {
+// tabPath is the path of the Shared tab, or of the ordinary one.
+func tabPath(shared bool) string {
 	if shared {
 		return sharedPath
 	}
@@ -329,7 +326,7 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 
 // recordPath is the page of the Intent's tab that lists a record dated date.
 func (s *Server) recordPath(in expense.Intent, date time.Time) string {
-	return pagePath(tabPath(in), pageOf(date, s.now()))
+	return pagePath(tabPath(in.IsShared()), pageOf(date, s.now()))
 }
 
 // sharedBalance derives the Shared balance. It is the one place that reads every
@@ -375,7 +372,7 @@ func (s *Server) loadPage(ctx context.Context, v *homeView, now time.Time) error
 		return err
 	}
 	v.Groups = groupByDay(expenses, incomes, forgivenesses, now)
-	v.Pager = buildPager(tabPath(v.Intent), v.Page, last, now)
+	v.Pager = buildPager(tabPath(v.Shared), v.Page, last, now)
 	return nil
 }
 
@@ -411,7 +408,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	v.CancelPath = pagePath(tabPath(v.Intent), v.Page)
+	v.CancelPath = pagePath(tabPath(v.Shared), v.Page)
 	// Paging must not focus the box: it would open the keyboard over the list. Only
 	// the browser can tell page 1 opened afresh from page 1 reached by paging, so
 	// there the page's script decides.

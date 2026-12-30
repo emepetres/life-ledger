@@ -99,7 +99,7 @@ func (s *Server) pathAfterDelete(ctx context.Context, shared bool, date time.Tim
 		log.Printf("finding the last page: %v", err)
 		last = math.MaxInt
 	}
-	return pagePath(pathOfTab(shared), min(page, last))
+	return pagePath(tabPath(shared), min(page, last))
 }
 
 // buildPager is the navigation of a page of the tab at path, out of last pages.
