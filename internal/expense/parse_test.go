@@ -18,6 +18,16 @@ func day(y int, m time.Month, d int) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 }
 
+// loadMadrid is production's time zone.
+func loadMadrid(t *testing.T) *time.Location {
+	t.Helper()
+	madrid, err := time.LoadLocation("Europe/Madrid")
+	if err != nil {
+		t.Fatalf("loading Europe/Madrid: %v", err)
+	}
+	return madrid
+}
+
 func TestParse(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -299,11 +309,7 @@ func TestParseIsPure(t *testing.T) {
 // records compare by calendar day. "now" is just past midnight in Madrid, when
 // UTC is still on the day before: the user's day wins.
 func TestParseDateIsZoneFree(t *testing.T) {
-	madrid, err := time.LoadLocation("Europe/Madrid")
-	if err != nil {
-		t.Fatalf("loading Europe/Madrid: %v", err)
-	}
-	now := time.Date(2026, 10, 5, 0, 30, 0, 0, madrid)
+	now := time.Date(2026, 10, 5, 0, 30, 0, 0, loadMadrid(t))
 
 	for raw, want := range map[string]time.Time{
 		"5 coffee":           day(2026, 10, 5),

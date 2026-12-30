@@ -255,11 +255,7 @@ func editedIncome(id int64, date time.Time, amount int, desc string, account *st
 // store returns them (UTC midnight). A record dated exactly one year ago must
 // have no edit Intent — its "DD/MM" canonical line would re-parse a year later.
 func TestEditIntentWindow(t *testing.T) {
-	madrid, err := time.LoadLocation("Europe/Madrid")
-	if err != nil {
-		t.Fatalf("loading Europe/Madrid: %v", err)
-	}
-	now := time.Date(2026, 10, 5, 10, 0, 0, 0, madrid)
+	now := time.Date(2026, 10, 5, 10, 0, 0, 0, loadMadrid(t))
 	stored := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
 
 	tests := []struct {

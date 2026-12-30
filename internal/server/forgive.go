@@ -90,6 +90,7 @@ func (s *Server) newForgiveness(r *http.Request, balance expense.Balance) (*expe
 		if err != nil {
 			return nil, "That date isn't valid."
 		}
+		date = expense.CalendarDay(date)
 		if date.After(today) {
 			return nil, "A forgiveness can't be dated in the future."
 		}
