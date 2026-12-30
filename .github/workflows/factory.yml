@@ -1,0 +1,23 @@
+# Hands every `factory:` label to the software factory, which decides what to
+# start: `factory:implement` on an issue builds it and opens a draft pull request.
+# The tasks live in emepetres/factory.
+name: factory
+
+on:
+  issues:
+    types: [labeled]
+  pull_request:
+    types: [labeled]
+
+# The ceiling for every task. Each one narrows it to what it uses.
+permissions: read-all
+
+jobs:
+  factory:
+    if: startsWith(github.event.label.name, 'factory:')
+    uses: emepetres/factory/.github/workflows/factory.yml@main
+    with:
+      check: make check
+    secrets:
+      HARNESS_CREDENTIAL: ${{ secrets.HARNESS_CREDENTIAL }}
+      FACTORY_APP_KEY: ${{ secrets.FACTORY_APP_KEY }}
