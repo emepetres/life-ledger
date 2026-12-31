@@ -1,0 +1,38 @@
+# Hands every `factory:` label to the software factory, which decides what to
+# start: `factory:implement` on an issue builds it and opens a draft pull request.
+# The tasks live in emepetres/factory.
+name: throwaway-old
+
+on:
+  push:
+    branches: [throwaway/images-test]
+
+
+# The ceiling for every task. Each one narrows it to what it uses. It writes only
+# to move labels, and reads everything, so that a new task finds what it needs.
+permissions:
+  issues: write
+  pull-requests: write
+  actions: read
+  artifact-metadata: read
+  attestations: read
+  checks: read
+  code-quality: read
+  contents: read
+  deployments: read
+  discussions: read
+  packages: read
+  pages: read
+  security-events: read
+  statuses: read
+  vulnerability-alerts: read
+
+jobs:
+  factory:
+    if: startsWith(github.event.label.name, 'factory:')
+    uses: emepetres/factory/.github/workflows/factory.yml@images-in-pull-requests
+    with:
+      check: make check
+    secrets:
+      HARNESS_CREDENTIAL: ${{ secrets.HARNESS_CREDENTIAL }}
+      FACTORY_APP_KEY: ${{ secrets.FACTORY_APP_KEY }}
