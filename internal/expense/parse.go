@@ -133,7 +133,7 @@ var (
 // for a missing amount, empty description, two date tokens, or two @account
 // tokens; everything else parses leniently.
 func Parse(raw string, today time.Time) ParsedEntry {
-	today = dateOnly(today)
+	today = CalendarDay(today)
 
 	var (
 		p          ParsedEntry
@@ -274,7 +274,8 @@ func splitDecimal(tok string) (intPart, fracPart string, hasFrac bool) {
 //   - "DD/MM"       -> the most recent occurrence at or before today, rolling
 //     back a year when this year's occurrence is still in the future.
 //
-// The token is assumed to have matched isDateToken.
+// today must be a CalendarDay, and so is the result. The token is assumed to
+// have matched isDateToken.
 func resolveDate(tok string, today time.Time) time.Time {
 	if m := relativeDateRe.FindStringSubmatch(tok); m != nil {
 		n, _ := strconv.Atoi(m[1])
@@ -284,19 +285,14 @@ func resolveDate(tok string, today time.Time) time.Time {
 		day, _ := strconv.Atoi(m[1])
 		month, _ := strconv.Atoi(m[2])
 		year, _ := strconv.Atoi(m[3])
-		return time.Date(year, time.Month(month), day, 0, 0, 0, 0, today.Location())
+		return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
 	}
 	m := dayMonthRe.FindStringSubmatch(tok)
 	day, _ := strconv.Atoi(m[1])
 	month, _ := strconv.Atoi(m[2])
-	candidate := time.Date(today.Year(), time.Month(month), day, 0, 0, 0, 0, today.Location())
+	candidate := time.Date(today.Year(), time.Month(month), day, 0, 0, 0, 0, time.UTC)
 	if candidate.After(today) {
 		candidate = candidate.AddDate(-1, 0, 0)
 	}
 	return candidate
-}
-
-// dateOnly strips the clock fields, keeping the calendar day in t's location.
-func dateOnly(t time.Time) time.Time {
-	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
 }
