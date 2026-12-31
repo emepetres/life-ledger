@@ -1,0 +1,54 @@
+name: throwaway-images
+on:
+  push:
+    branches: [throwaway/images-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Images and texts
+        run: |
+          mkdir -p /tmp/evidence
+          python3 - <<'PY'
+          import struct, zlib
+          def png(path, rgb):
+              w, h = 320, 120
+              c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+              rows = (b'\0' + bytes(rgb) * w) * h
+              open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(rows)) + c(b'IEND', b''))
+          png('/tmp/evidence/before.png', (200, 60, 60))
+          png('/tmp/evidence/after.png', (60, 160, 90))
+          PY
+          printf 'Throwaway test of the factory images.\n\n- **Before:** ![red box](/tmp/evidence/before.png)\n- **After:** ![green box](/tmp/evidence/after.png)\n' > /tmp/good.md
+          cp /tmp/good.md /tmp/bad.md; cp /tmp/good.md /tmp/empty.md; echo 'No images here.' > /tmp/none.md
+          printf 'Missing: ![gone](/tmp/evidence/gone.png)\n' > /tmp/missing.md
+      - name: Upload
+        env:
+          IMAGES_TOKEN: ${{ secrets.FACTORY_IMAGES_TOKEN }}
+        run: |
+          for f in good none missing; do echo "== $f"; bash upload-images.sh /tmp/$f.md; cat /tmp/$f.md; done
+          echo "== bad token"; IMAGES_TOKEN=nope bash upload-images.sh /tmp/bad.md; cat /tmp/bad.md
+          echo "== empty token"; IMAGES_TOKEN= bash upload-images.sh /tmp/empty.md; cat /tmp/empty.md
+      - id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: Iv23ctOCST4eJJcGQcUk
+          private-key: ${{ secrets.FACTORY_APP_KEY }}
+      - name: Publish as the app
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          grep -q user-attachments /tmp/good.md
+          url=$(gh pr create --draft --base main --head "$GITHUB_REF_NAME" --title "Throwaway: factory images test" --body-file /tmp/good.md)
+          echo "$url"
+          gh pr comment "$url" --body-file /tmp/good.md
+          jq -n --rawfile body /tmp/good.md '{event: "COMMENT", body: $body}' |
+            gh api "repos/$GH_REPO/pulls/${url##*/}/reviews" --input - --silent
