@@ -188,6 +188,26 @@ func TestCarlaIsRedirectedToSharedTab(t *testing.T) {
 	}
 }
 
+func TestSharedExpensePlaceholderByUser(t *testing.T) {
+	ts, _ := newTwoUserServer(t)
+	for _, tc := range []struct {
+		user, password, placeholder string
+	}{
+		{"Carla", carlaPassword, "12.50 dinner  -1"},
+		{"Javi", javiPassword, "12.50 dinner @home  -1"},
+	} {
+		t.Run(tc.user, func(t *testing.T) {
+			resp, body := getAs(t, as(t, ts, tc.password), ts, "/shared")
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("GET /shared: status %d, want 200", resp.StatusCode)
+			}
+			if !strings.Contains(body, `placeholder="`+tc.placeholder+`"`) {
+				t.Errorf("Shared expense input should show placeholder %q", tc.placeholder)
+			}
+		})
+	}
+}
+
 // Carla can't reach Javi's ordinary records by id: edit, delete and payback all
 // 404, as if they did not exist.
 func TestCarlaCannotTouchOrdinaryRecords(t *testing.T) {
