@@ -29,3 +29,27 @@ func TestGreet(t *testing.T) {
 		})
 	}
 }
+
+func TestGreetEveryone(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   []string
+		want    string
+		wantErr bool
+	}{
+		{name: "two names", input: []string{"Ada", "Bob"}, want: "Hello, Ada.\nHello, Bob."},
+		{name: "empty list", input: []string{}, want: ""},
+		{name: "blank name after a good one", input: []string{"Ada", " "}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := trialgreet.GreetEveryone(tt.input)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("GreetEveryone(%q) error = %v, wantErr %v", tt.input, err, tt.wantErr)
+			}
+			if got != tt.want {
+				t.Errorf("GreetEveryone(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}
