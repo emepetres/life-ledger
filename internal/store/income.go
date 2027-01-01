@@ -44,8 +44,12 @@ func (s *Store) CreateIncome(ctx context.Context, i *expense.Income) error {
 // as List does for expenses. The store does not split the two kinds; the caller
 // inspects LinkedExpenseID per row (nil = standalone, set = payback, ADR-0009).
 func (s *Store) ListIncomes(ctx context.Context) ([]expense.Income, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT `+incomeColumns+` FROM income ORDER BY date DESC, id DESC`)
+	return s.queryIncomes(ctx, `SELECT `+incomeColumns+` FROM income ORDER BY date DESC, id DESC`)
+}
+
+// queryIncomes runs a query selecting the income columns and scans every row.
+func (s *Store) queryIncomes(ctx context.Context, query string, args ...any) ([]expense.Income, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing incomes: %w", err)
 	}

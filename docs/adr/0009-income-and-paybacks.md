@@ -7,6 +7,6 @@ When I front a group ticket and the others pay me back, the expense must net dow
 - **An edit keeps the record's kind and link.** Editing an expense with a `+` line, or an income without one, is refused at the save gate, not converted: converting would move the row between tables, change its id, and cascade-delete paybacks on a typo. To change kind, delete and re-add. An edit never re-parents a payback, and a payback line must keep its `+`.
 - **Over-repayment is ungated**: capping Σ paybacks at the paid amount would need expected-share tracking, which is out of scope.
 - **Display is net-first; storage stays full.** A fronted expense shows its net cost with the paid amount struck through and its paybacks expandable. Whatever nets against an expense (paybacks, an over-repaid net) shows green with a `−`; a standalone income shows blue with no `−`, because it nets against nothing on screen. The day total is the net cost of expenses only, so a one-off income never moves it.
-- **The store stays a thin per-table repository**: two bulk reads (expenses, incomes) stitched in memory by the server; net cost is a display concept, not a storage one.
+- **The store stays a thin per-table repository**: two reads (expenses, incomes) stitched in memory by the server. The list reads one page of a tab, filtered in SQL, where a Payback is selected by its Expense's date and tab; only the Shared balance reads every record; net cost is a display concept, not a storage one.
 
 Out of scope: who-owes-what tracking, reporting over net cost, multi-currency paybacks.

@@ -27,25 +27,12 @@ func (s *Server) handleForgive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	expenses, err := s.store.List(ctx)
+	balance, err := s.sharedBalance(ctx)
 	if err != nil {
-		log.Printf("listing expenses: %v", err)
+		log.Printf("loading the shared balance: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	incomes, err := s.store.ListIncomes(ctx)
-	if err != nil {
-		log.Printf("listing incomes: %v", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	forgivenesses, err := s.store.ListForgivenesses(ctx)
-	if err != nil {
-		log.Printf("listing forgivenesses: %v", err)
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	balance := expense.SharedBalance(expenses, incomes, forgivenesses)
 
 	f, refusal := s.newForgiveness(r, balance)
 	if refusal != "" {
@@ -60,7 +47,7 @@ func (s *Server) handleForgive(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, sharedPath, http.StatusSeeOther)
+	http.Redirect(w, r, pagePath(sharedPath, pageOf(f.Date, s.now())), http.StatusSeeOther)
 }
 
 // newForgiveness builds the Forgiveness the form asks for against the current
@@ -100,7 +87,8 @@ func (s *Server) newForgiveness(r *http.Request, balance expense.Balance) (*expe
 
 // handleDeleteForgiveness undoes a Forgiveness, so Carla owes that amount again. Only Javi
 // made it, so only Javi can undo it: Carla gets a 404 like any route outside her
-// scope. An unknown id is a 404 too.
+// scope. An unknown id is a 404 too. It returns to page 1: a Forgiveness is not loaded
+// before being deleted, so its date is not known.
 func (s *Server) handleDeleteForgiveness(w http.ResponseWriter, r *http.Request) {
 	if isCarla(r) {
 		http.NotFound(w, r)
