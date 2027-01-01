@@ -18,7 +18,7 @@ import (
 //   - Amount is the positive magnitude in integer minor units (cents) of the
 //     single implied currency, EUR — never a float or decimal. For an expense it
 //     is the full amount paid; for an income the credit's magnitude.
-//   - Date carries only the calendar day; its clock fields are zero.
+//   - Date carries only the calendar day, in the form CalendarDay returns.
 //   - Description is required (the ErrEmptyDescription save gate).
 //   - Account is an optional free-text tag: nil when omitted (stored NULL, never
 //     an empty string). "personal" is a display-time default, never written here.
@@ -179,7 +179,7 @@ func (e entry) entryLineParts(amount string) []string {
 // (ADR-0008) — loosen it and EntryLine starts drifting, which is why the two
 // live together.
 func Editable(date, now time.Time) bool {
-	return dateOnly(date).After(dateOnly(now).AddDate(-1, 0, 0))
+	return CalendarDay(date).After(CalendarDay(now).AddDate(-1, 0, 0))
 }
 
 // formatAmount renders integer minor units (cents) as a bare entry-syntax

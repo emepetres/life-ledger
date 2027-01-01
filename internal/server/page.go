@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/emepetres/life-ledger/internal/expense"
 	"github.com/emepetres/life-ledger/internal/store"
 )
 
@@ -39,23 +40,17 @@ func requestedPage(r *http.Request) int {
 	return max(n, 1) // Atoi clamps an out-of-range number to the nearest int
 }
 
-// calendarDay is t's calendar day at midnight UTC, so days subtract exactly.
-func calendarDay(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-}
-
 // pageOf is the page holding a record dated date, as of now. The future belongs
 // to page 1. It counts in seconds because a time.Duration tops out at 292 years.
 func pageOf(date, now time.Time) int {
 	const day = 24 * 60 * 60
-	ago := (calendarDay(now).Unix() - calendarDay(date).Unix()) / day
+	ago := (expense.CalendarDay(now).Unix() - expense.CalendarDay(date).Unix()) / day
 	return int(max(ago, 0)/pageDays) + 1
 }
 
 // pageDates is the first and last day of a page, as of now.
 func pageDates(page int, now time.Time) (from, to time.Time) {
-	to = calendarDay(now).AddDate(0, 0, -(page-1)*pageDays)
+	to = expense.CalendarDay(now).AddDate(0, 0, -(page-1)*pageDays)
 	return to.AddDate(0, 0, -(pageDays - 1)), to
 }
 

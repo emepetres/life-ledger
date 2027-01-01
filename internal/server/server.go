@@ -349,8 +349,8 @@ func (s *Server) sharedBalance(ctx context.Context) (expense.Balance, error) {
 
 // loadPage fills in the list part of v: the requested page of its tab, or the
 // last one with records when that is past the end, grouped by day, plus the
-// navigation to the other pages.
-func (s *Server) loadPage(ctx context.Context, v *homeView, now time.Time) error {
+// navigation to the other pages. viewer is the User looking.
+func (s *Server) loadPage(ctx context.Context, v *homeView, viewer expense.Payer, now time.Time) error {
 	last, hasRecords, err := s.lastPage(ctx, v.Shared, now)
 	if err != nil {
 		return err
@@ -371,7 +371,7 @@ func (s *Server) loadPage(ctx context.Context, v *homeView, now time.Time) error
 	if err != nil {
 		return err
 	}
-	v.Groups = groupByDay(expenses, incomes, forgivenesses, now)
+	v.Groups = groupByDay(expenses, incomes, forgivenesses, viewer, now)
 	v.Pager = buildPager(tabPath(v.Shared), v.Page, last, now)
 	return nil
 }
@@ -403,7 +403,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 		}
 		v.Balance = buildBalance(balance, userPayer(r))
 	}
-	if err := s.loadPage(r.Context(), &v, now); err != nil {
+	if err := s.loadPage(r.Context(), &v, userPayer(r), now); err != nil {
 		log.Printf("loading the list: %v", err)
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

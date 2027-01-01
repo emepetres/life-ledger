@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,6 +29,12 @@ const (
 // a store the test can seed and inspect.
 func newTwoUserServer(t *testing.T) (*httptest.Server, *store.Store) {
 	t.Helper()
+	return newTwoUserServerAt(t, testToday)
+}
+
+// newTwoUserServerAt is newTwoUserServer with the clock frozen at now.
+func newTwoUserServerAt(t *testing.T, now time.Time) (*httptest.Server, *store.Store) {
+	t.Helper()
 	hash := func(pw string) []byte {
 		h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.MinCost)
 		if err != nil {
@@ -44,7 +51,7 @@ func newTwoUserServer(t *testing.T) (*httptest.Server, *store.Store) {
 		t.Fatal(err)
 	}
 	st := openTempStore(t)
-	h, err := server.New(st, server.WithClock(func() time.Time { return testToday }), server.WithGuard(guard))
+	h, err := server.New(st, server.WithClock(func() time.Time { return now }), server.WithGuard(guard))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,6 +189,26 @@ func TestCarlaIsRedirectedToSharedTab(t *testing.T) {
 	}
 }
 
+func TestSharedExpensePlaceholderByUser(t *testing.T) {
+	ts, _ := newTwoUserServer(t)
+	for _, tc := range []struct {
+		user, password, placeholder string
+	}{
+		{"Carla", carlaPassword, "12.50 dinner  -1"},
+		{"Javi", javiPassword, "12.50 dinner @home  -1"},
+	} {
+		t.Run(tc.user, func(t *testing.T) {
+			resp, body := getAs(t, as(t, ts, tc.password), ts, "/shared")
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("GET /shared: status %d, want 200", resp.StatusCode)
+			}
+			if !strings.Contains(body, `placeholder="`+tc.placeholder+`"`) {
+				t.Errorf("Shared expense input should show placeholder %q", tc.placeholder)
+			}
+		})
+	}
+}
+
 // Carla can't reach Javi's ordinary records by id: edit, delete and payback all
 // 404, as if they did not exist.
 func TestCarlaCannotTouchOrdinaryRecords(t *testing.T) {
@@ -254,6 +281,49 @@ func TestSharedTabShowsBalance(t *testing.T) {
 	if _, body := getAs(t, carla, ts, "/shared"); !strings.Contains(body, "Javi owes Carla €30.00") {
 		t.Errorf("Carla paid 160 on top: want 'Javi owes Carla €30.00'; got:\n%s", body)
 	}
+}
+
+// The "Paid by …" chip reads as the viewer's own outlay (the "mine" modifier,
+// coloured as a credit) exactly when the viewer is the Payer: the same expense
+// may add to what the other user owes, and that user sees it unmodified
+// (#140).
+func TestPaidByChipIsTheViewersOwnOnlyWhenTheyPaid(t *testing.T) {
+	ts, _ := newTwoUserServer(t)
+	javi := as(t, ts, javiPassword)
+	carla := as(t, ts, carlaPassword)
+	addShared(t, javi, ts, "30 cena")
+	addShared(t, carla, ts, "20 compra")
+
+	for _, tc := range []struct {
+		user       string
+		client     *http.Client
+		own, other string
+	}{
+		{"Javi", javi, "Javi", "Carla"},
+		{"Carla", carla, "Carla", "Javi"},
+	} {
+		t.Run(tc.user, func(t *testing.T) {
+			_, body := getAs(t, tc.client, ts, "/shared")
+			if !paidByChipIsMine(body, tc.own) {
+				t.Errorf("%s should see 'Paid by %s' as their own; got:\n%s", tc.user, tc.own, body)
+			}
+			if paidByChipIsMine(body, tc.other) {
+				t.Errorf("%s should not see 'Paid by %s' as their own; got:\n%s", tc.user, tc.other, body)
+			}
+		})
+	}
+}
+
+// paidByChipIsMine reports whether the "Paid by <payer>" chip in body carries
+// the "mine" modifier — the hook the stylesheet colours by (false when there is
+// no such chip).
+func paidByChipIsMine(body, payer string) bool {
+	re := regexp.MustCompile(`<span class="chip paidby( mine)?">Paid by ` + payer + `</span>`)
+	m := re.FindStringSubmatch(body)
+	if m == nil {
+		return false
+	}
+	return m[1] == " mine"
 }
 
 // Only the user who owes is offered the one-tap settle-up, which prefills the
