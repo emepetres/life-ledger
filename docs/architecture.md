@@ -34,7 +34,9 @@ internal/expense/    Domain core. The free-text parser (raw line -> ParsedEntry)
                      Intent's kind rules (add, add payback, edit expense, edit
                      income — an edit keeps the record's kind; the edit window
                      lives on the edit Intents), returning the ready-to-store
-                     record or the save-gate errors. Pure functions, no I/O —
+                     record or the save-gate errors. CalendarDay is the one
+                     zone-free form of a date (UTC midnight): every date
+                     comparison goes through it. Pure functions, no I/O —
                      the single source of parse and kind truth shared by the
                      add, edit, and preview paths. (ADR-0001, ADR-0002,
                      ADR-0008, ADR-0009)

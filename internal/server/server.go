@@ -362,7 +362,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 	if v.Shared {
 		tabForgivenesses = forgivenesses
 	}
-	v.Groups = groupByDay(tabExpenses, tabIncomes, tabForgivenesses, s.now())
+	v.Groups = groupByDay(tabExpenses, tabIncomes, tabForgivenesses, userPayer(r), s.now())
 	s.render(w, status, v)
 }
 

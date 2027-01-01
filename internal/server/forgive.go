@@ -82,15 +82,15 @@ func (s *Server) newForgiveness(r *http.Request, balance expense.Balance) (*expe
 		}
 	}
 
-	now := s.now()
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	today := expense.CalendarDay(s.now())
 	date := today
 	if raw := r.PostFormValue("date"); raw != "" {
 		var err error
-		date, err = time.ParseInLocation(forgiveDateLayout, raw, now.Location())
+		date, err = time.Parse(forgiveDateLayout, raw)
 		if err != nil {
 			return nil, "That date isn't valid."
 		}
+		date = expense.CalendarDay(date)
 		if date.After(today) {
 			return nil, "A forgiveness can't be dated in the future."
 		}

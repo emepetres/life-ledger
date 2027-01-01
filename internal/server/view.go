@@ -248,6 +248,11 @@ type rowView struct {
 	AccountDefault bool
 	// PaidBy names who paid a Shared expense ("Carla"); empty on an ordinary one.
 	PaidBy string
+	// PaidByMe is true when the User looking is the Payer of a Shared expense.
+	// The same expense means the opposite to each user — what one may owe, the
+	// other may be owed — so the "Paid by" chip reads as the viewer's own (a
+	// credit, green rather than orange) only for the one who paid (#140).
+	PaidByMe bool
 	// IsSettlement marks a transfer between the two users; Direction words it,
 	// e.g. "Javi → Carla". A settlement is an expense row when Javi pays and an
 	// income row (IsIncome) when Carla does, so its controls hit the matching
@@ -310,8 +315,6 @@ type paybackView struct {
 const (
 	// dayLabelLayout renders a day header like "Fri 17 Jul".
 	dayLabelLayout = "Mon 2 Jan"
-	// dayKeyLayout groups rows by calendar day regardless of any clock fields.
-	dayKeyLayout = "2006-01-02"
 )
 
 // feedItem is one entry in the interleaved list feed before day grouping: its
@@ -337,8 +340,10 @@ type feedItem struct {
 // total keeps meaning "what the day cost me". Linked paybacks (a non-nil
 // LinkedExpenseID) are not standalone rows: they are bucketed onto their parent
 // expense, where the derived net cost (paid − Σ paybacks) nets the parent's
-// contribution to its day total.
-func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenesses []expense.Forgiveness, now time.Time) []dayGroup {
+// contribution to its day total. viewer is the User looking: it only decides
+// which Shared expenses read as their own (PaidByMe), never what is listed or
+// totalled.
+func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenesses []expense.Forgiveness, viewer expense.Payer, now time.Time) []dayGroup {
 	paybacks, standalone := bucketIncomes(incomes)
 
 	feed := make([]feedItem, 0, len(expenses)+len(standalone))
@@ -353,6 +358,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 		}
 		if e.Shared {
 			row.PaidBy = payerName(e.PaidBy)
+			row.PaidByMe = e.PaidBy == viewer
 		}
 		// Net cost is derived here, never stored (ADR-0001 untouched): the row's
 		// contribution to its day total is the full paid amount, less its paybacks.
@@ -389,7 +395,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 			row.Paybacks = views
 		}
 		feed = append(feed, feedItem{
-			date:      e.Date,
+			date:      expense.CalendarDay(e.Date),
 			createdAt: e.CreatedAt,
 			cost:      cost,
 			row:       row,
@@ -401,7 +407,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 			direction = settlementDirection(expense.Carla)
 		}
 		feed = append(feed, feedItem{
-			date:      i.Date,
+			date:      expense.CalendarDay(i.Date),
 			createdAt: i.CreatedAt,
 			cost:      0, // a standalone income does not move the day total
 			row: rowView{
@@ -425,7 +431,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 	// record only, with no cost, so it never moves its day's total (ADR-0016).
 	for _, f := range forgivenesses {
 		feed = append(feed, feedItem{
-			date:      f.Date,
+			date:      expense.CalendarDay(f.Date),
 			createdAt: f.CreatedAt,
 			cost:      0,
 			row: rowView{
@@ -448,13 +454,12 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 	})
 
 	var groups []dayGroup
-	var curKey string
+	var curDay time.Time
 	var curTotal int
 	for _, it := range feed {
-		key := it.date.Format(dayKeyLayout)
-		if len(groups) == 0 || key != curKey {
+		if len(groups) == 0 || !it.date.Equal(curDay) {
 			groups = append(groups, dayGroup{Label: it.date.Format(dayLabelLayout), Rel: relativeDay(it.date, now)})
-			curKey = key
+			curDay = it.date
 			curTotal = 0
 		}
 		g := &groups[len(groups)-1]
@@ -576,12 +581,11 @@ func accountLabel(account *string) string {
 // relativeDay names today and yesterday so the list's newest headers read as
 // people say them; older days keep only their date.
 func relativeDay(d, now time.Time) string {
-	y, m, day := now.Date()
-	today := time.Date(y, m, day, 0, 0, 0, 0, d.Location())
+	d, today := expense.CalendarDay(d), expense.CalendarDay(now)
 	switch {
-	case d.Format(dayKeyLayout) == today.Format(dayKeyLayout):
+	case d.Equal(today):
 		return "Today"
-	case d.Format(dayKeyLayout) == today.AddDate(0, 0, -1).Format(dayKeyLayout):
+	case d.Equal(today.AddDate(0, 0, -1)):
 		return "Yesterday"
 	}
 	return ""

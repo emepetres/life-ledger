@@ -136,7 +136,7 @@
               type="text"
               name="raw"
               value="{{ .Raw }}"
-              placeholder="{{ if .Shared }}12.50 dinner @home  -1{{ else }}12.50 lunch @work  -1{{ end }}"
+              placeholder="{{ if .Shared }}12.50 dinner{{ if .IsJavi }} @home{{ end }}  -1{{ else }}12.50 lunch @work  -1{{ end }}"
               aria-label="Expense entry"
               autofocus
               autocapitalize="off"
@@ -230,7 +230,7 @@
     <div class="desc-cell">
       <div class="d">{{ .Description }}</div>
       <div class="meta">
-        {{ if .PaidBy }}<span class="chip paidby">Paid by {{ .PaidBy }}</span>{{ end }}
+        {{ if .PaidBy }}<span class="chip paidby{{ if .PaidByMe }} mine{{ end }}">Paid by {{ .PaidBy }}</span>{{ end }}
         {{ template "account" . }}
       </div>
     </div>

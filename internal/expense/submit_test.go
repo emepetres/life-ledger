@@ -255,31 +255,21 @@ func editedIncome(id int64, date time.Time, amount int, desc string, account *st
 // store returns them (UTC midnight). A record dated exactly one year ago must
 // have no edit Intent — its "DD/MM" canonical line would re-parse a year later.
 func TestEditIntentWindow(t *testing.T) {
-	madrid, err := time.LoadLocation("Europe/Madrid")
-	if err != nil {
-		t.Fatalf("loading Europe/Madrid: %v", err)
-	}
-	now := time.Date(2026, 10, 5, 10, 0, 0, 0, madrid)
+	now := time.Date(2026, 10, 5, 10, 0, 0, 0, loadMadrid(t))
 	stored := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
 
 	tests := []struct {
 		name string
 		date time.Time
 		want bool
-		// skip names a known bug that still breaks this row.
-		skip string
 	}{
-		{"today", stored(2026, 10, 5), true, ""},
-		{"just under a year", stored(2025, 10, 6), true, ""},
-		{"exactly one year ago", stored(2025, 10, 5), false,
-			"known bug #114: Editable compares a UTC-midnight stored date against a Madrid-midnight cutoff"},
-		{"over a year", stored(2025, 10, 4), false, ""},
+		{"today", stored(2026, 10, 5), true},
+		{"just under a year", stored(2025, 10, 6), true},
+		{"exactly one year ago", stored(2025, 10, 5), false},
+		{"over a year", stored(2025, 10, 4), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if tt.skip != "" {
-				t.Skip(tt.skip)
-			}
 			e := expense.NewExpense(tt.date, 1000, "lunch", nil, false, "")
 			if _, ok := expense.EditExpense(*e, now); ok != tt.want {
 				t.Errorf("EditExpense ok = %v, want %v", ok, tt.want)
