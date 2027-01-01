@@ -46,7 +46,7 @@ func TestGroupByDayInterleavesIncomeWithoutMovingTotal(t *testing.T) {
 		mkIncome(1, day, t2, 4000, "refund", nil),
 	}
 
-	groups := groupByDay(expenses, incomes, nil, now)
+	groups := groupByDay(expenses, incomes, nil, expense.Javi, now)
 	if len(groups) != 1 {
 		t.Fatalf("groups = %d, want 1 (all same day)", len(groups))
 	}
@@ -98,7 +98,7 @@ func TestGroupByDayAttachesPaybackAndNetsTotal(t *testing.T) {
 		mkIncome(2, day, day.Add(3*time.Hour), 500, "standalone", nil),
 	}
 
-	groups := groupByDay(expenses, incomes, nil, now)
+	groups := groupByDay(expenses, incomes, nil, expense.Javi, now)
 	if len(groups) != 1 {
 		t.Fatalf("groups = %d, want 1", len(groups))
 	}
@@ -159,7 +159,7 @@ func TestGroupByDayOverRepaidGoesNegativeGreen(t *testing.T) {
 		mkIncome(2, day, day.Add(3*time.Hour), 3000, "Alice", &parent),
 	}
 
-	groups := groupByDay(expenses, incomes, nil, now)
+	groups := groupByDay(expenses, incomes, nil, expense.Javi, now)
 	g := groups[0]
 	r := g.Rows[0]
 	if !r.HasPaybacks || r.PaybackCount != 2 {
@@ -184,7 +184,7 @@ func TestGroupByDayNoPaybacksLeavesRowPlain(t *testing.T) {
 	now := time.Date(2026, 7, 21, 0, 0, 0, 0, time.UTC)
 
 	expenses := []expense.Expense{mkExpense(1, day, day.Add(time.Hour), 6000, "team lunch")}
-	groups := groupByDay(expenses, nil, nil, now)
+	groups := groupByDay(expenses, nil, nil, expense.Javi, now)
 	r := groups[0].Rows[0]
 	if r.HasPaybacks {
 		t.Errorf("expense with no paybacks should not set HasPaybacks; got %+v", r)
@@ -215,7 +215,7 @@ func TestGroupByDayIgnoresTimeZones(t *testing.T) {
 		mkExpense(3, stored, created, 1000, "older"),
 		mkExpense(2, local, created.Add(time.Hour), 2000, "newer"),
 		mkExpense(1, stored.AddDate(0, 0, -1), created, 500, "day before"),
-	}, nil, nil, now)
+	}, nil, nil, expense.Javi, now)
 
 	if len(groups) != 2 {
 		t.Fatalf("groups = %d, want 2", len(groups))

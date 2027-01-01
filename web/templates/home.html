@@ -230,7 +230,7 @@
     <div class="desc-cell">
       <div class="d">{{ .Description }}</div>
       <div class="meta">
-        {{ if .PaidBy }}<span class="chip paidby">Paid by {{ .PaidBy }}</span>{{ end }}
+        {{ if .PaidBy }}<span class="chip paidby{{ if .PaidByMe }} mine{{ end }}">Paid by {{ .PaidBy }}</span>{{ end }}
         {{ template "account" . }}
       </div>
     </div>
