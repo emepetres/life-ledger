@@ -33,7 +33,11 @@ func TestEditWindowOnMadridClock(t *testing.T) {
 		}
 	}
 
-	_, home := getAs(t, javi, ts, "/")
+	// Both records are on the last page of the list.
+	_, home := getAs(t, javi, ts, "/?page=99")
+	if !strings.Contains(home, "cutoff") {
+		t.Error("the list should show the record exactly one year old")
+	}
 	if strings.Contains(home, "/edit/expense/1") {
 		t.Error("the list offers to edit a record exactly one year old")
 	}

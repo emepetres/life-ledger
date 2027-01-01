@@ -46,9 +46,13 @@ internal/store/      Persistence. A repository over one SQLite file via the
                      WAL / foreign_keys / synchronous=FULL / busy_timeout
                      pragmas. Three tables: `expense`, `income` and `forgiveness`
                      (income.linked_expense_id -> expense.id ON DELETE CASCADE);
-                     a thin per-table repository (List / ListIncomes +
-                     per-record CRUD) — netting and interleaving are the
-                     server's job, not the store's. The binary has no backup
+                     a thin per-table repository of per-record CRUD and two
+                     sets of lists: List / ListIncomes / ListForgivenesses
+                     read every record, for the Shared balance; their *Window
+                     twins (page.go) read one tab between two dates, filtered
+                     in SQL, a Payback going by its Expense's date. OldestDate
+                     gives a tab's oldest date. Netting and interleaving are
+                     the server's job, not the store's. The binary has no backup
                      role (ADR-0003): it opens a local file and logs whether it
                      was "created new" or "opened existing".
                      (ADR-0003, ADR-0009)
@@ -69,7 +73,13 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      unauthenticated health check. view.go assembles the net-first,
                      day-grouped feed (net cost derived at render time; stored
                      amount stays full) into one discriminated rowView; renders
-                     html/template views and htmx fragments. (ADR-0009)
+                     html/template views and htmx fragments. The feed is one
+                     page of the tab: page.go cuts it into windows of 60
+                     calendar days back from today (`?page=N`, none for page 1,
+                     which is open towards the future), and works out from a
+                     record's date the page its actions return to (page 1
+                     after deleting a Forgiveness). The Shared
+                     balance still covers the whole history. (ADR-0009)
 web/                 go:embed'd assets: templates/ (html/template sources) and
                      static/vendor/ (the version-pinned htmx script — no CDN).
 ```
@@ -97,7 +107,7 @@ flowchart TD
 
 `internal/expense` is the leaf domain package — everything depends inward on it,
 and it depends on nothing. The `server` package defines its own narrow `Store`
-interface (the expense CRUD + list, the income CRUD + `ListIncomes`, and create/list/delete of Forgivenesses), so the
+interface (the expense and income CRUD, create/delete of Forgivenesses, the full lists, their windowed twins and `OldestDate`), so the
 HTTP layer depends on behaviour, not on the concrete SQLite store — which is what
 lets the handlers be tested as a black box against a real temp-file store.
 
@@ -130,7 +140,7 @@ sequenceDiagram
     else valid
         H->>S: Create(expense)
         S-->>H: ok
-        H-->>B: 303 redirect to / (Post/Redirect/Get)
+        H-->>B: 303 redirect to the page of the record (Post/Redirect/Get)
     end
 ```
 

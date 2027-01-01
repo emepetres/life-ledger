@@ -324,8 +324,9 @@ func TestEditGuardsExpensesOlderThanAYear(t *testing.T) {
 	ts, _, seed, _ := newEditFixture(t, "10 old 1/1/2020")
 	id := strconv.FormatInt(seed.ID, 10)
 
-	// The list shows the row but offers no Edit link for it (Delete stays).
-	_, body := get(t, ts, "/")
+	// The list shows the row, on its last page, but offers no Edit link for it
+	// (Delete stays).
+	_, body := get(t, ts, "/?page=99")
 	if strings.Contains(body, `/edit/expense/`+id) {
 		t.Errorf("list should omit the Edit link for a too-old expense; got:\n%s", body)
 	}

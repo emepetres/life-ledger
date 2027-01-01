@@ -8,6 +8,9 @@ import (
 	"github.com/emepetres/life-ledger/internal/expense"
 )
 
+// forgivenessColumns is the column list every read selects, in scan order.
+const forgivenessColumns = "id, date, amount, created_at"
+
 // CreateForgiveness inserts f, assigning its ID and stamping CreatedAt. amount is
 // the positive forgiven magnitude (the amount > 0 CHECK backs this). A
 // Forgiveness is never edited, so there is no update (ADR-0016).
@@ -31,8 +34,12 @@ func (s *Store) CreateForgiveness(ctx context.Context, f *expense.Forgiveness) e
 // ListForgivenesses returns every stored Forgiveness, newest first (date
 // descending, then id descending), as List does for expenses.
 func (s *Store) ListForgivenesses(ctx context.Context) ([]expense.Forgiveness, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, date, amount, created_at FROM forgiveness ORDER BY date DESC, id DESC`)
+	return s.queryForgivenesses(ctx, `SELECT `+forgivenessColumns+` FROM forgiveness ORDER BY date DESC, id DESC`)
+}
+
+// queryForgivenesses runs a query selecting the forgiveness columns and scans every row.
+func (s *Store) queryForgivenesses(ctx context.Context, query string, args ...any) ([]expense.Forgiveness, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing forgivenesses: %w", err)
 	}
