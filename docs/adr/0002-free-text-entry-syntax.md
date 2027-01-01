@@ -9,5 +9,5 @@ Deviations worth recording:
 - **Amount first**, not description first: it is the one token that must be machine-read exactly.
 - **`@` sigil for the account**, not a trailing comma: commas collide with natural descriptions and force positional order.
 - **`-N` relative dates**: the common non-today case is one or two days back; the preview resolves it so counting is never trusted blind. A leading `-` is never a negative amount.
-- **`DD/MM` resolves to the most recent occurrence at or before today** (logging a few days late is the norm); `DD/MM/YYYY` is the only way to name a future or year-old date.
+- **`DD/MM` resolves to the most recent occurrence at or before today** (logging a few days late is the norm); `DD/MM/YYYY` is the only way to name a future or year-old date. The exception is `29/02`: it resolves to the most recent 29 February that exists, even when that is more than a year old.
 - **Description required**: an amount-only expense carries no information.
