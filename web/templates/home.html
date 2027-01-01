@@ -136,7 +136,7 @@
               type="text"
               name="raw"
               value="{{ .Raw }}"
-              placeholder="{{ if .Shared }}12.50 dinner @home  -1{{ else }}12.50 lunch @work  -1{{ end }}"
+              placeholder="{{ if .Shared }}12.50 dinner{{ if .IsJavi }} @home{{ end }}  -1{{ else }}12.50 lunch @work  -1{{ end }}"
               aria-label="Expense entry"
               autofocus
               autocapitalize="off"
