@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -280,6 +281,48 @@ func TestSharedTabShowsBalance(t *testing.T) {
 	if _, body := getAs(t, carla, ts, "/shared"); !strings.Contains(body, "Javi owes Carla €30.00") {
 		t.Errorf("Carla paid 160 on top: want 'Javi owes Carla €30.00'; got:\n%s", body)
 	}
+}
+
+// The "Paid by …" chip reads as the viewer's own outlay (the "mine" modifier,
+// coloured as a credit) exactly when the viewer is the Payer: the same expense
+// is a possible debt for the other user, who sees it unmodified (#140).
+func TestPaidByChipIsTheViewersOwnOnlyWhenTheyPaid(t *testing.T) {
+	ts, _ := newTwoUserServer(t)
+	javi := as(t, ts, javiPassword)
+	carla := as(t, ts, carlaPassword)
+	addShared(t, javi, ts, "30 cena")
+	addShared(t, carla, ts, "20 compra")
+
+	for _, tc := range []struct {
+		user       string
+		client     *http.Client
+		own, other string
+	}{
+		{"Javi", javi, "Javi", "Carla"},
+		{"Carla", carla, "Carla", "Javi"},
+	} {
+		t.Run(tc.user, func(t *testing.T) {
+			_, body := getAs(t, tc.client, ts, "/shared")
+			if !paidByChipIsMine(body, tc.own) {
+				t.Errorf("%s should see 'Paid by %s' as their own; got:\n%s", tc.user, tc.own, body)
+			}
+			if paidByChipIsMine(body, tc.other) {
+				t.Errorf("%s should not see 'Paid by %s' as their own; got:\n%s", tc.user, tc.other, body)
+			}
+		})
+	}
+}
+
+// paidByChipIsMine reports whether the "Paid by <payer>" chip in body carries
+// the "mine" modifier — the hook the stylesheet colours by (false when there is
+// no such chip).
+func paidByChipIsMine(body, payer string) bool {
+	re := regexp.MustCompile(`<span class="chip paidby( mine)?">Paid by ` + payer + `</span>`)
+	m := re.FindStringSubmatch(body)
+	if m == nil {
+		return false
+	}
+	return m[1] == " mine"
 }
 
 // Only the user who owes is offered the one-tap settle-up, which prefills the

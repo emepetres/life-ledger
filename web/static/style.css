@@ -145,8 +145,13 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
 .chip { font-size: 13px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .chip.acct { background: var(--acct-soft); color: var(--acct); }
 .chip.acct.default { background: #eceef1; color: var(--muted); font-style: italic; }
-/* Who paid a shared expense, and the direction of a settlement. */
+/* Who paid a shared expense, and the direction of a settlement. Orange: what
+   the other user paid may become a debt of mine. */
 .chip.paidby { background: var(--split-soft); color: var(--split); font-weight: 600; }
+/* What I paid is the opposite — it may become a credit of mine — so it takes
+   the credit green, the colour of money owed back to me, not the income blue
+   (#140). */
+.chip.paidby.mine { background: var(--credit-soft); color: var(--credit); }
 .chip.link { background: var(--split-soft); color: var(--split); font-weight: 600; white-space: normal; }
 
 /* ---- Shared tab headline: who owes whom ---- */
