@@ -1,5 +1,6 @@
-# Hands every `factory:` label to the software factory, which decides what to
-# start: `factory:implement` on an issue builds it and opens a draft pull request.
+# Hands every `factory:` label, a nightly clock and the "Run workflow" button to the
+# software factory, which decides what to start: `factory:implement` on an issue builds
+# it and opens a draft pull request.
 # The tasks live in emepetres/factory.
 name: factory
 
@@ -8,6 +9,11 @@ on:
     types: [labeled]
   pull_request:
     types: [labeled]
+  # Not on the hour, when GitHub delays them most.
+  schedule:
+    - cron: "17 4 * * *"
+      timezone: Europe/Madrid
+  workflow_dispatch:
 
 # The ceiling for every task. Each one narrows it to what it uses. It writes only
 # to move labels, and reads everything, so that a new task finds what it needs.
@@ -30,7 +36,7 @@ permissions:
 
 jobs:
   factory:
-    if: startsWith(github.event.label.name, 'factory:')
+    if: "!github.event.label || startsWith(github.event.label.name, 'factory:')"
     uses: emepetres/factory/.github/workflows/factory.yml@main
     with:
       check: make check
