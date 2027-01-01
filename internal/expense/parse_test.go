@@ -288,6 +288,39 @@ func TestParseDateResolutionAcrossYearBoundary(t *testing.T) {
 	}
 }
 
+// TestParseLeapDayResolution pins that a year-less 29/02 is the most recent 29
+// February that exists at or before today, however old, and never 1 March. The
+// neighbouring dates keep the ordinary one-year roll-back.
+func TestParseLeapDayResolution(t *testing.T) {
+	tests := []struct {
+		token string
+		today time.Time
+		want  time.Time
+	}{
+		{"29/02", day(2028, 2, 29), day(2028, 2, 29)}, // the day itself
+		{"29/02", day(2028, 12, 31), day(2028, 2, 29)},
+		{"29/02", day(2029, 1, 1), day(2028, 2, 29)},
+		{"29/02", day(2029, 2, 28), day(2028, 2, 29)},
+		{"29/2", day(2029, 2, 28), day(2028, 2, 29)}, // as EntryLine renders it
+		{"29/02", day(2029, 3, 1), day(2028, 2, 29)},
+		{"29/02", day(2030, 7, 21), day(2028, 2, 29)},
+		{"29/02", day(2028, 2, 28), day(2024, 2, 29)}, // this year's is still ahead
+		{"29/02", day(2103, 7, 21), day(2096, 2, 29)}, // 2100 is not a leap year
+		{"28/02", day(2029, 2, 27), day(2028, 2, 28)}, // ordinary roll-back
+		{"01/03", day(2029, 2, 28), day(2028, 3, 1)},  // ordinary roll-back
+		{"01/03", day(2028, 2, 29), day(2027, 3, 1)},  // ordinary roll-back
+		{"31/12", day(2029, 1, 1), day(2028, 12, 31)}, // ordinary roll-back
+	}
+	for _, tt := range tests {
+		t.Run(tt.token+" on "+tt.today.Format("2006-01-02"), func(t *testing.T) {
+			got := expense.Parse("10 gift "+tt.token, tt.today)
+			if !got.OK() || !got.Date.Equal(tt.want) {
+				t.Errorf("Date = %s, errors %v; want %s", got.Date.Format("2006-01-02"), got.Errors, tt.want.Format("2006-01-02"))
+			}
+		})
+	}
+}
+
 // TestParseIsPure verifies Parse does not mutate shared state: the same input
 // and today yield an equal result on repeated calls, and the injected today is
 // unchanged.
