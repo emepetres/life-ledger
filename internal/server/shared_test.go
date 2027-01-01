@@ -285,7 +285,8 @@ func TestSharedTabShowsBalance(t *testing.T) {
 
 // The "Paid by …" chip reads as the viewer's own outlay (the "mine" modifier,
 // coloured as a credit) exactly when the viewer is the Payer: the same expense
-// is a possible debt for the other user, who sees it unmodified (#140).
+// may add to what the other user owes, and that user sees it unmodified
+// (#140).
 func TestPaidByChipIsTheViewersOwnOnlyWhenTheyPaid(t *testing.T) {
 	ts, _ := newTwoUserServer(t)
 	javi := as(t, ts, javiPassword)
