@@ -248,6 +248,11 @@ type rowView struct {
 	AccountDefault bool
 	// PaidBy names who paid a Shared expense ("Carla"); empty on an ordinary one.
 	PaidBy string
+	// PaidByMe is true when the User looking is the Payer of a Shared expense.
+	// The same expense means the opposite to each user — what one may owe, the
+	// other may be owed — so the "Paid by" chip reads as the viewer's own (a
+	// credit, green rather than orange) only for the one who paid (#140).
+	PaidByMe bool
 	// IsSettlement marks a transfer between the two users; Direction words it,
 	// e.g. "Javi → Carla". A settlement is an expense row when Javi pays and an
 	// income row (IsIncome) when Carla does, so its controls hit the matching
@@ -335,8 +340,10 @@ type feedItem struct {
 // total keeps meaning "what the day cost me". Linked paybacks (a non-nil
 // LinkedExpenseID) are not standalone rows: they are bucketed onto their parent
 // expense, where the derived net cost (paid − Σ paybacks) nets the parent's
-// contribution to its day total.
-func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenesses []expense.Forgiveness, now time.Time) []dayGroup {
+// contribution to its day total. viewer is the User looking: it only decides
+// which Shared expenses read as their own (PaidByMe), never what is listed or
+// totalled.
+func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenesses []expense.Forgiveness, viewer expense.Payer, now time.Time) []dayGroup {
 	paybacks, standalone := bucketIncomes(incomes)
 
 	feed := make([]feedItem, 0, len(expenses)+len(standalone))
@@ -351,6 +358,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 		}
 		if e.Shared {
 			row.PaidBy = payerName(e.PaidBy)
+			row.PaidByMe = e.PaidBy == viewer
 		}
 		// Net cost is derived here, never stored (ADR-0001 untouched): the row's
 		// contribution to its day total is the full paid amount, less its paybacks.
