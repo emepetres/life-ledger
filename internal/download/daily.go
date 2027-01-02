@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/emepetres/life-ledger/internal/bank"
+	"github.com/emepetres/life-ledger/internal/expense"
 )
 
 const (
@@ -121,6 +122,18 @@ func isDue(a bank.Account, now time.Time) bool {
 		return false
 	}
 	return a.ReadAt.Before(start) || !now.Before(a.ReadAt.Add(retryAfter))
+}
+
+// MissedDays is how many days in a row, up to now, have no correct download, if the last
+// one was at since. Days are those of Madrid, and today counts from 06:00, when its
+// download is due.
+func MissedDays(since, now time.Time) int {
+	now = now.In(madrid)
+	days := int(expense.CalendarDay(now).Sub(expense.CalendarDay(since.In(madrid))).Hours() / 24)
+	if now.Hour() < dailyHour {
+		days--
+	}
+	return max(0, days)
 }
 
 // readsToday is how many times an account was read on the day of now, in Madrid.

@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/emepetres/life-ledger/internal/bank"
 	"github.com/emepetres/life-ledger/internal/enablebanking"
 )
 
@@ -52,7 +54,7 @@ func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status i
 // rejected is nil, back in the form of their Bank account. If there is no such account it
 // is a 404.
 func (s *Server) renderSettingsWith(w http.ResponseWriter, r *http.Request, status int, result string, rejected *rejectedName) {
-	v := settingsView{Chrome: chrome(r, settingsPath), ConnectingOn: s.banks != nil, Country: bankCountry}
+	v := settingsView{Chrome: s.chrome(r, settingsPath), ConnectingOn: s.banks != nil, Country: bankCountry}
 	if n, ok := settingsNotices[result]; ok {
 		v.Notice = &n
 	}
@@ -112,10 +114,7 @@ func (s *Server) connectionViews(ctx context.Context) ([]connectionView, error) 
 	now := s.now()
 	var views []connectionView
 	for _, c := range connections {
-		v := connectionView{ID: c.ID, Bank: c.Bank, Country: c.Country, Ended: c.HasEnded(now)}
-		if !v.Ended || !now.Before(c.ValidUntil) {
-			v.EndDate = c.ValidUntil.In(now.Location()).Format("2 Jan 2006")
-		}
+		v := connectionView{ID: c.ID, Bank: c.Bank, Country: c.Country, Ended: c.HasEnded(now), EndDate: endDate(c, now)}
 		for _, a := range accounts {
 			if a.ConnectionID == c.ID {
 				v.Accounts = append(v.Accounts, s.accountView(a, before[a.ID] || after[a.ID], v.Ended, now))
@@ -124,4 +123,13 @@ func (s *Server) connectionViews(ctx context.Context) ([]connectionView, error) 
 		views = append(views, v)
 	}
 	return views, nil
+}
+
+// endDate is the day c ends or ended, in the time zone of now. It is "" if it ended
+// before its time, on a day that is not known.
+func endDate(c bank.Connection, now time.Time) string {
+	if c.HasEnded(now) && now.Before(c.ValidUntil) {
+		return ""
+	}
+	return c.ValidUntil.In(now.Location()).Format(bankDateLayout)
 }

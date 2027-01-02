@@ -53,7 +53,7 @@ func (s *Server) handleBank(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	v.Chrome = chrome(r, bankPath)
+	v.Chrome = s.chrome(r, bankPath)
 	s.renderTemplate(w, http.StatusOK, "bank.html", v)
 }
 

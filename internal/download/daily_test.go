@@ -65,3 +65,33 @@ func TestTheScheduleWakesUpByItself(t *testing.T) {
 		}
 	})
 }
+
+func TestMissedDaysAreThoseOfMadridAndTodayCountsFromSix(t *testing.T) {
+	for name, tc := range map[string]struct {
+		since, now string
+		want       int
+	}{
+		"the same day":                      {"2026-07-21T10:00:00Z", "2026-07-21T20:00:00Z", 0},
+		"the same day, before 06:00":        {"2026-07-21T01:00:00Z", "2026-07-21T02:00:00Z", 0},
+		"the third day, before 06:00":       {"2026-07-21T10:00:00Z", "2026-07-24T03:59:59Z", 2},
+		"the third day, at 06:00":           {"2026-07-21T10:00:00Z", "2026-07-24T04:00:00Z", 3},
+		"already the next day in Madrid":    {"2026-07-21T22:30:00Z", "2026-07-24T04:00:00Z", 2},
+		"over the change to winter time":    {"2026-10-23T10:00:00Z", "2026-10-26T05:00:00Z", 3},
+		"winter, one hour before 06:00":     {"2026-10-23T10:00:00Z", "2026-10-26T04:00:00Z", 2},
+		"in a machine in another time zone": {"2026-07-21T10:00:00Z", "2026-07-23T21:00:00-07:00", 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			since, err := time.Parse(time.RFC3339, tc.since)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now, err := time.Parse(time.RFC3339, tc.now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := download.MissedDays(since, now); got != tc.want {
+				t.Errorf("MissedDays = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}

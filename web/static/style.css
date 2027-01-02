@@ -79,6 +79,20 @@ h1 { font-size: 18px; margin: 0; }
 .app-header .tabs a:hover { color: var(--ink); background: #e9ebee; }
 .app-header .tabs a.active { background: var(--accent-soft); color: var(--amount); }
 
+/* Banks that need Javi, one banner each, under the header of every page. */
+.bank-warnings { max-width: 1000px; margin: 0 auto; padding: 0 20px 6px; }
+.bank-warning {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 8px; padding: 10px 14px; border-radius: 8px;
+  background: var(--split-soft); color: var(--split); font-size: 14px;
+}
+.bank-warning p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bank-warning button {
+  min-height: 40px; padding: 0 16px; border: none; border-radius: 8px;
+  background: var(--split); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.bank-warning button:hover { background: #92400e; }
+
 .wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px 40px; }
 
 .shell { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
@@ -376,6 +390,7 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
   .app-header .tabs a { flex: 1; text-align: center; padding: 10px 0; }
   .app-header .tabs a.active { background: var(--panel); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 
+  .bank-warnings { padding: 0 16px 4px; }
   .wrap { padding: 0 16px 32px; }
   .shell { grid-template-columns: 1fr; gap: 16px; }
   .entry { position: static; }

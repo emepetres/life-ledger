@@ -26,4 +26,18 @@
     </form>
   </div>
 </header>
+{{ with .BankWarnings }}
+<section class="bank-warnings" aria-label="Banks that need you">
+  {{ range . }}
+  <div class="bank-warning">
+    <p>{{ .Text }}</p>
+    <form method="post" action="/settings/bank/connect">
+      <input type="hidden" name="bank" value="{{ .Bank }}" />
+      <input type="hidden" name="country" value="{{ .Country }}" />
+      <button type="submit" aria-label="Renew {{ .Bank }}">Renew</button>
+    </form>
+  </div>
+  {{ end }}
+</section>
+{{ end }}
 {{ end }}

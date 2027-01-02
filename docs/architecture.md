@@ -2,7 +2,8 @@
 
 Life Ledger is a single, self-contained Go web service: one static binary that
 serves server-rendered HTML enhanced with htmx, persists to an embedded SQLite
-database, and guards everything behind a shared-password session. This document
+database, and guards everything behind a shared-password session. In the background it
+downloads the Bank transactions of Javi's bank accounts once a day. This document
 is the living map of the system — its modules, how a request flows through them,
 and how it is deployed. It links out to the [ADRs](adr/) for the *why*; keep it
 current as modules are added.
@@ -64,7 +65,8 @@ internal/download/   The Downloader: brings the Bank transactions of each Bank
                      that failed is tried again after 2 hours, twice at most.
                      Reads are counted in the store before they are done, so
                      restarts do not pass the 4 a day that many banks allow. An
-                     ended Bank connection is not read. (ADR-0017)
+                     ended Bank connection is not read. `MissedDays` counts the
+                     days without a correct download, for the banners. (ADR-0017)
 internal/store/      Persistence. A repository over one SQLite file via the
                      pure-Go modernc.org/sqlite driver; owns the self-creating
                      startup path and embedded goose migrations, and sets the
@@ -128,8 +130,13 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      the Bank tab (`GET /bank`, Javi only, read-only): the Bank
                      transactions of every Bank account, in the same pages as the
                      other tabs. It also saves the name and the Account tag of a
-                     Bank account (`POST /settings/bank/accounts/{id}`). `chromeView` and the `header`
-                     template are the header shared by every page.
+                     Bank account (`POST /settings/bank/accounts/{id}`). bankwarning.go
+                     makes the banners about banks that need Javi, one for each
+                     bank: from 15 days before its connection ends, once ended,
+                     and after 3 days in a row without a correct download. They
+                     are worked out on each page, and none is stored.
+                     `chromeView` and the `header` template are the header
+                     shared by every page, with those banners below it.
                      view.go assembles the net-first,
                      day-grouped feed (net cost derived at render time; stored
                      amount stays full) into one discriminated rowView; renders
@@ -168,6 +175,7 @@ flowchart TD
     server --> expense
     server --> bank
     server --> enablebanking
+    server --> download
     server --> web
     download --> store
     download --> enablebanking
@@ -226,6 +234,36 @@ Two invariants worth noting:
   only `/login`, `/health`, and `/static/` bypass it (ADR-0004). Behind it, a new
   route is closed to Carla until it is added to her list (ADR-0015).
 
+Reading a bank, from signing in to the next renewal (ADR-0017):
+
+```mermaid
+sequenceDiagram
+    participant B as Javi's browser
+    participant H as server handler
+    participant E as Enable Banking
+    participant D as download.Downloader
+    participant S as store (SQLite)
+
+    Note over B,S: Connect or renew, from Settings or from a banner
+    B->>H: POST /settings/bank/connect (bank, country)
+    H->>E: start a sign-in, with a random state
+    H-->>B: 303 to the bank's sign-in
+    B->>H: GET /settings/bank/callback (code, state)
+    H->>E: exchange the code for a session and its accounts
+    H->>S: SaveBankConnection
+    H->>D: Start(accounts), in the background
+    H-->>B: 303 to Settings
+
+    Note over D,S: Then, and every day at 06:00 in Madrid
+    D->>E: booked transactions since the covered day minus 7
+    D->>S: SaveBankDownload (only the new ones, all or nothing)
+
+    Note over B,S: On every page that Javi opens
+    B->>H: GET any page
+    H->>S: ListBankConnections
+    H-->>B: page, with a banner for each bank that needs him
+```
+
 ## Deployment topology
 
 Deployed on the home mini-PC (Proxmox) in an unprivileged LXC guest, `life-ledger`
@@ -254,6 +292,7 @@ flowchart LR
         backup["life-ledger-backup.timer<br/>03:00 Europe/Madrid<br/>VACUUM INTO → gate → age → rclone"]
     end
 
+    bankapi["Enable Banking API"]
     edge["Cloudflare edge<br/>TLS, ledger.carnero.net"]
     browser["Browser"]
     drive["Google Drive<br/>daily/ (7 days) + monthly/ (kept)"]
@@ -266,6 +305,7 @@ flowchart LR
     updater -->|"swap binary, restart"| unit
     unit --- db
     unit --> cfd
+    unit -->|"Bank transactions, daily 06:00"| bankapi
     cfd -->|"outbound tunnel"| edge
     edge --> browser
     backup -->|"read snapshot"| db
@@ -330,6 +370,6 @@ flowchart LR
 - [ADR-0014](adr/0014-nightly-offsite-snapshot-to-google-drive.md) — nightly offsite snapshot to Google Drive
 - [ADR-0015](adr/0015-shared-tab-and-two-users.md) — Shared tab, payer and two users
 - [ADR-0016](adr/0016-forgiveness-of-shared-balance.md) — Forgiveness of the Shared balance: Javi gives up what Carla owes, in its own table
-- [ADR-0017](adr/0017-reading-bank-accounts.md) — reading bank accounts through Enable Banking, in a Bank tab only for Javi *(accepted, not built yet)*
+- [ADR-0017](adr/0017-reading-bank-accounts.md) — reading bank accounts through Enable Banking, in a Bank tab only for Javi
 
 Operational runbooks live in [docs/deployment/](deployment/): the [mini-PC runbook](deployment/mini-pc/README.md) and the [restore runbook](deployment/restore-runbook.md).
