@@ -32,9 +32,16 @@ example `ssh root@192.168.1.167` then `pct enter 101`.
 | Updater | `life-ledger-update.service` and `life-ledger-update.timer` |
 | Live DB | `/var/lib/life-ledger/expenses.db` (a symlink into `/var/lib/private/life-ledger`, because of `DynamicUser`) |
 | rclone remote | `gdrive:life-ledger`, config `/etc/life-ledger/rclone.conf` |
-| Snapshots | `daily/YYYY-MM-DD.db`, `monthly/YYYY-MM.db`; restores also leave `pre-restore/` |
+| Snapshots | `daily/YYYY-MM-DD.db.age`, `monthly/YYYY-MM.db.age`; restores also leave `pre-restore/` |
+| Old snapshots | the same names without `.age`: unencrypted, from before the backup was encrypted |
+| `age` public key | `AGE_RECIPIENT` in `/etc/life-ledger/backup.env` |
+| `age` private key | only in the password manager (`AGE-SECRET-KEY-...`), never in a file on the box |
 
 `pre-restore/` is outside `daily/`, so the nightly prune never touches it.
+
+Opening an encrypted snapshot needs the private key. Step 1 asks for it and keeps
+it in memory only. If you think that someone else is inside the box, do not type
+the key there: rebuild the guest first.
 
 ## The one gate: is a migration implicated?
 
@@ -55,9 +62,29 @@ example `ssh root@192.168.1.167` then `pct enter 101`.
 export RCLONE_CONFIG=/etc/life-ledger/rclone.conf
 rclone lsl gdrive:life-ledger/daily      # newest 7 nights
 rclone lsl gdrive:life-ledger/monthly    # month-ends, kept forever
-SNAPSHOT=daily/2026-10-03.db             # the newest one that predates the damage
-rclone copyto "gdrive:life-ledger/$SNAPSHOT" /root/restore.db
+SNAPSHOT=daily/2027-01-10.db.age         # the newest one that predates the damage
 ```
+
+Then run this block as it is, for both kinds of snapshot. It leaves the database in
+`/root/restore.db`. For a name that ends in `.age` it asks for the private key:
+paste the `AGE-SECRET-KEY-...` line (nothing is shown) and press Enter.
+
+```bash
+rm -f /root/restore.db /root/restore.db.age
+if [[ $SNAPSHOT == *.age ]]; then
+  rclone copyto "gdrive:life-ledger/$SNAPSHOT" /root/restore.db.age &&
+    read -rsp 'age private key: ' AGE_KEY && echo &&
+    age -d -i <(printf '%s\n' "$AGE_KEY") -o /root/restore.db /root/restore.db.age &&
+    echo "decrypted"
+  unset AGE_KEY
+  rm -f /root/restore.db.age
+else
+  rclone copyto "gdrive:life-ledger/$SNAPSHOT" /root/restore.db && echo "downloaded"
+fi
+```
+
+It must end with `decrypted` or `downloaded`. `no identity matched` means that the
+snapshot was encrypted for another key.
 
 ### 2. Run the same three-check gate on it
 
@@ -86,15 +113,25 @@ systemctl stop life-ledger.service
 ### 4. Keep the current DB as a dated `pre-restore` copy, locally and on Drive
 
 A wrong restore must itself be reversible. Copy the DB and its `-wal` and `-shm`
-sidecars (the files that exist), then upload the lot.
+sidecars (the files that exist), then upload them as one encrypted archive. The
+block is one `&&` chain, so nothing is uploaded if the encryption fails.
 
 ```bash
 STAMP=$(date -u +%Y-%m-%dT%H%M%SZ)
-mkdir -p /root/pre-restore-$STAMP
-cp -a /var/lib/private/life-ledger/expenses.db* /root/pre-restore-$STAMP/
-rclone copy /root/pre-restore-$STAMP "gdrive:life-ledger/pre-restore/$STAMP"
-rclone lsl "gdrive:life-ledger/pre-restore/$STAMP"      # confirm it landed
+KEEP=/root/pre-restore-$STAMP
+AGE_RECIPIENT=$(sed -n 's/^AGE_RECIPIENT=//p' /etc/life-ledger/backup.env)
+mkdir -p "$KEEP" &&
+  cp -a /var/lib/private/life-ledger/expenses.db* "$KEEP/" &&
+  tar -C "$KEEP" -cf "$KEEP.tar" . &&
+  age -r "$AGE_RECIPIENT" -o "$KEEP.tar.age" "$KEEP.tar" &&
+  rclone copyto "$KEEP.tar.age" "gdrive:life-ledger/pre-restore/$STAMP.tar.age" &&
+  rclone lsl gdrive:life-ledger/pre-restore      # confirm it landed
+rm -f "$KEEP.tar" "$KEEP.tar.age"
 ```
+
+The plain copy stays in `/root/pre-restore-<stamp>` on the box: delete it when you
+are sure of the restore. To open the one on Drive, download it and decrypt it as in
+step 1, and extract the result with `tar -xf`.
 
 If the drive is dead and there is no live DB to keep, skip this step.
 
@@ -110,11 +147,12 @@ running guest it is the symlink into the private directory, and on a fresh guest
 created, which systemd moves into `/var/lib/private` and chowns on the first
 start. `/var/lib/private/life-ledger` does not exist yet on a fresh guest.
 
-The block is one `&&` chain so a failed `cd` stops it instead of running the
-`rm`/`install` in the wrong directory.
+The block is one `&&` chain so a missing or empty `/root/restore.db`, or a failed
+`cd`, stops it before the `rm`.
 
 ```bash
-cd /var/lib/life-ledger &&
+test -s /root/restore.db &&
+  cd /var/lib/life-ledger &&
   uid=$(stat -c %u .) &&
   rm -f expenses.db expenses.db-wal expenses.db-shm &&
   install -o "$uid" -g "$uid" -m 0644 /root/restore.db expenses.db &&
@@ -204,8 +242,11 @@ systemctl start life-ledger-update.service        # pulls :latest (the fix) and 
 
 A new or wiped guest has no DB, so `life-ledger.service` will not start. Run the
 ordinary restore from step 1, skipping steps 3 and 4 (there is nothing to stop or
-keep). The first start needs the guest bootstrapped and `rclone.conf` in place
-([mini-PC runbook](mini-pc/README.md), step 7).
+keep). The first start needs the guest bootstrapped (it installs `age` and
+`rclone`) and `rclone.conf` in place ([mini-PC runbook](mini-pc/README.md), step 7).
+An encrypted snapshot also needs the `age` private key from the password manager:
+nothing on the old box can replace it. Put `HEALTHCHECK_URL` and `AGE_RECIPIENT`
+back in `backup.env` before you run the backup again.
 
 ## Why it is shaped this way
 
