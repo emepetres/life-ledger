@@ -32,8 +32,16 @@ func newTwoUserServer(t *testing.T) (*httptest.Server, *store.Store) {
 	return newTwoUserServerAt(t, testToday)
 }
 
-// newTwoUserServerAt is newTwoUserServer with the clock frozen at now.
-func newTwoUserServerAt(t *testing.T, now time.Time) (*httptest.Server, *store.Store) {
+// newTwoUserServerAt is newTwoUserServer with the clock frozen at now, and any more
+// options the test needs.
+func newTwoUserServerAt(t *testing.T, now time.Time, opts ...server.Option) (*httptest.Server, *store.Store) {
+	t.Helper()
+	st := openTempStore(t)
+	return newTwoUserServerOver(t, st, now, opts...), st
+}
+
+// newTwoUserServerOver is newTwoUserServerAt over a store that exists.
+func newTwoUserServerOver(t *testing.T, st *store.Store, now time.Time, opts ...server.Option) *httptest.Server {
 	t.Helper()
 	hash := func(pw string) []byte {
 		h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.MinCost)
@@ -50,14 +58,14 @@ func newTwoUserServerAt(t *testing.T, now time.Time) (*httptest.Server, *store.S
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := openTempStore(t)
-	h, err := server.New(st, server.WithClock(func() time.Time { return now }), server.WithGuard(guard))
+	opts = append([]server.Option{server.WithClock(func() time.Time { return now }), server.WithGuard(guard)}, opts...)
+	h, err := server.New(st, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ts := httptest.NewServer(h)
 	t.Cleanup(ts.Close)
-	return ts, st
+	return ts
 }
 
 // as logs a fresh client in with password and returns it, with redirects NOT

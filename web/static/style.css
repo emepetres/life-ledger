@@ -66,8 +66,10 @@ h1 { font-size: 18px; margin: 0; }
   display: grid; place-items: center; font-weight: 700;
 }
 .app-header .sub { color: var(--muted); font-size: 13px; }
-.app-header .logout { margin-left: auto; }
-.app-header .logout .ghost { min-height: 36px; font-size: 14px; }
+.app-header .tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.app-header .icon-btn { --btn: 36px; }
+.app-header .icon-btn.active { background: var(--accent-soft); color: var(--amount); border-color: transparent; }
+.app-header .logout .ghost { min-height: 36px; font-size: 14px; white-space: nowrap; }
 /* Tab navigation (Expenses / Shared): Javi only — Carla has just the one view. */
 .app-header .tabs { display: flex; gap: 4px; margin-left: 24px; }
 .app-header .tabs a {
@@ -77,9 +79,82 @@ h1 { font-size: 18px; margin: 0; }
 .app-header .tabs a:hover { color: var(--ink); background: #e9ebee; }
 .app-header .tabs a.active { background: var(--accent-soft); color: var(--amount); }
 
+/* Banks that need Javi, one banner each, under the header of every page. */
+.bank-warnings { max-width: 1000px; margin: 0 auto; padding: 0 20px 6px; }
+.bank-warning {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 8px; padding: 10px 14px; border-radius: 8px;
+  background: var(--split-soft); color: var(--split); font-size: 14px;
+}
+.bank-warning p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.bank-warning button {
+  min-height: 40px; padding: 0 16px; border: none; border-radius: 8px;
+  background: var(--split); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.bank-warning button:hover { background: #92400e; }
+
 .wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px 40px; }
 
 .shell { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
+
+/* ---- Settings: one column of panels ---- */
+.settings { max-width: 680px; }
+.settings h2 { font-size: 20px; margin: 8px 0 14px; }
+.panel {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 16px;
+}
+.panel h3 { margin: 0 0 12px; font-size: 15px; }
+.panel .notice { margin: 0; }
+.panel label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+/* 16px, as inputs: anything smaller makes iOS zoom the page. */
+.panel select {
+  width: 100%; min-height: 44px; padding: 0 10px; font: inherit; font-size: 16px;
+  border: 1.5px solid #cdd2d9; border-radius: 10px; background: #fff; color: var(--ink);
+}
+
+.settings > .notice.good { background: var(--accent-soft); color: var(--accent); }
+.panel.bank { margin-bottom: 14px; }
+.bank-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.bank-head h3 { margin: 0; }
+.bank-head .ghost { min-height: 40px; }
+.bank-state { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.bank-state.ended { color: var(--danger); }
+.bank-accounts { list-style: none; margin: 12px 0 0; padding: 0; }
+.bank-accounts li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px;
+  padding: 8px 0; border-top: 1px solid var(--line);
+}
+.bank-accounts .off { font-size: 13px; color: var(--muted); }
+.bank-accounts .download { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 13px; }
+.bank-accounts .failed { color: var(--danger); }
+.bank-accounts .download .ghost { min-height: 40px; }
+.bank-accounts .gap { flex-basis: 100%; font-size: 13px; color: var(--split); }
+
+.bank-accounts details { flex-basis: 100%; font-size: 13px; }
+.bank-accounts summary { cursor: pointer; color: var(--muted); padding: 6px 0; width: fit-content; }
+.bank-accounts details form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding-bottom: 6px; }
+.bank-accounts details form > div { flex: 1 1 220px; }
+.bank-accounts details input {
+  width: 100%; min-height: 40px; padding: 0 10px; color: var(--ink);
+  border: 1.5px solid #cdd2d9; border-radius: 10px; background: #fff;
+}
+.bank-accounts details input[aria-invalid] { border-color: var(--danger); }
+.bank-accounts details .ghost { min-height: 40px; }
+.bank-accounts details .gate-bad { flex-basis: 100%; margin: 0; }
+
+/* ---- Bank tab: one column, read-only ---- */
+.bank-tab { max-width: 760px; }
+.downloads { list-style: none; margin: 0 0 18px; padding: 0 6px; font-size: 13px; }
+.downloads li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 3px 0; }
+.downloads span { overflow-wrap: anywhere; }
+.downloads .off { color: var(--muted); }
+/* The amount may be in any currency and the texts are the bank's: let them wrap. */
+.bank-tab .row { --row-grid: 120px 1fr; }
+.bank-tab .row .amt { overflow-wrap: anywhere; }
+.bank-tab .meta { min-width: 0; }
+.bank-tab .party { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.bank-tab .chip.acct { white-space: normal; overflow-wrap: anywhere; }
 
 /* ---- quick-add rail ---- */
 .entry {
@@ -299,7 +374,7 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
 
 /* Touch screens (any width): bigger targets, nothing hidden behind hover. */
 @media (pointer: coarse) {
-  :root { --btn: 40px; }
+  :root, .app-header .icon-btn { --btn: 40px; }
   .row .acts, .pb .acts { opacity: 1; }
 }
 
@@ -315,6 +390,7 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
   .app-header .tabs a { flex: 1; text-align: center; padding: 10px 0; }
   .app-header .tabs a.active { background: var(--panel); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
 
+  .bank-warnings { padding: 0 16px 4px; }
   .wrap { padding: 0 16px 32px; }
   .shell { grid-template-columns: 1fr; gap: 16px; }
   .entry { position: static; }
@@ -334,6 +410,9 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
   .row .acts, .pb .acts { grid-area: acts; }
   .amt.stack { align-items: flex-end; }
   .pb-disclosure { margin-top: 4px; }
+
+  /* No actions, so the chips take the whole line. */
+  .bank-tab .row { grid-template-areas: "desc amt" "meta meta"; }
 
   .pager {
     grid-template-columns: 1fr 1fr;

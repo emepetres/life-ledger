@@ -7,7 +7,7 @@ export CGO_ENABLED = 0
 
 IMAGE := life-ledger
 
-.PHONY: run build check fmt-check test vet fmt clean hash-password docker-build
+.PHONY: run build check fmt-check test vet fmt clean test-backup hash-password docker-build
 
 ## run: start the server locally (one command, no external services).
 run:
@@ -40,6 +40,10 @@ fmt-check:
 ## test: run the full test suite.
 test:
 	go test ./...
+
+## test-backup: test the nightly backup script (needs age, rclone and sqlite3).
+test-backup:
+	bash deploy/minipc/test/backup_test.sh
 
 ## vet: static analysis.
 vet:

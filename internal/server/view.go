@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"net/http"
 	"sort"
 	"strings"
 	"time"
@@ -16,9 +17,34 @@ type loginView struct {
 	Error string
 }
 
+// chromeView is what every page with the header needs: who is looking and where
+// they are. Build it with chrome.
+type chromeView struct {
+	// Active is the path of the tab or page being shown, which the header marks.
+	Active string
+	// IsJavi is true for Javi. Carla has no other tab to go to and no Settings, and
+	// only he can forgive what Carla owes him, or undo that by deleting a Forgiveness
+	// (ADR-0016).
+	IsJavi bool
+	// BankWarnings are the banners about banks that need Javi, one for each. Always
+	// empty for Carla.
+	BankWarnings []bankWarning
+}
+
+// chrome fills in the chromeView of a page opened by r.
+func (s *Server) chrome(r *http.Request, active string) chromeView {
+	v := chromeView{Active: active, IsJavi: !isCarla(r)}
+	if v.IsJavi {
+		v.BankWarnings = s.bankWarnings(r.Context())
+	}
+	return v
+}
+
 // homeView is the view model for the home page template: the quick-add form
 // state plus the day-grouped list.
 type homeView struct {
+	// Chrome is the header's part, filled in by renderHome.
+	Chrome chromeView
 	// HTMXSrc is the local URL of the vendored, version-pinned htmx script.
 	HTMXSrc string
 	// Raw is the submitted line echoed back so a rejected entry stays in the box.
@@ -69,13 +95,8 @@ type homeView struct {
 	// CancelPath is where leaving the edit or payback form returns to: the page
 	// being shown, which is the record's own.
 	CancelPath string
-	// ShowTabs gates the tab navigation: Carla has no ordinary tab to link to.
-	ShowTabs bool
 	// Balance is who owes whom, shown at the top of the Shared tab.
 	Balance balanceView
-	// IsJavi is true for Javi: only he can forgive what Carla owes him, or undo
-	// that by deleting a Forgiveness (ADR-0016).
-	IsJavi bool
 	// Today is today's date as the Forgive form's date input wants it
 	// ("2026-07-21"): its default and its upper bound.
 	Today string

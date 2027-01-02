@@ -64,22 +64,7 @@
       </symbol>
     </svg>
 
-    <header class="app-header">
-      <div class="logo" aria-hidden="true">£</div>
-      <div>
-        <h1>Life Ledger</h1>
-        <div class="sub">Personal expense register</div>
-      </div>
-      {{ if .ShowTabs }}
-      <nav class="tabs" aria-label="Ledger views">
-        <a href="/"{{ if not .Shared }} class="active" aria-current="page"{{ end }}>Expenses</a>
-        <a href="/shared"{{ if .Shared }} class="active" aria-current="page"{{ end }}>Shared</a>
-      </nav>
-      {{ end }}
-      <form class="logout" method="post" action="/logout">
-        <button class="ghost" type="submit">Log out</button>
-      </form>
-    </header>
+    {{ template "header" .Chrome }}
 
     <div class="wrap">
       {{ if .Shared }}
@@ -136,7 +121,7 @@
               type="text"
               name="raw"
               value="{{ .Raw }}"
-              placeholder="{{ if .Shared }}12.50 dinner{{ if .IsJavi }} @home{{ end }}  -1{{ else }}12.50 lunch @work  -1{{ end }}"
+              placeholder="{{ if .Shared }}12.50 dinner{{ if .Chrome.IsJavi }} @home{{ end }}  -1{{ else }}12.50 lunch @work  -1{{ end }}"
               aria-label="Expense entry"
               {{ if .Autofocus }}autofocus{{ end }}
               autocapitalize="off"
@@ -214,7 +199,7 @@
       <div class="d">{{ .Description }}</div>
       <div class="meta"><span class="chip paidby">Forgiven</span></div>
     </div>
-    {{ if $.IsJavi }}{{ template "forgiveness-acts" . }}{{ end }}
+    {{ if $.Chrome.IsJavi }}{{ template "forgiveness-acts" . }}{{ end }}
   </div>
   {{ else if .IsSettlement }}
   <div class="row settlement">

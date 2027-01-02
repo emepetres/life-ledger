@@ -14,6 +14,13 @@ Environment=LIFELEDGER_ADDR=127.0.0.1:8080
 Environment=LIFELEDGER_SECURE_COOKIE=true
 Environment=LIFELEDGER_DB_PATH=/var/lib/life-ledger/expenses.db
 Environment=TZ=Europe/Madrid
+# The bank provider's private key (ADR-0017): root-only on disk, readable by the
+# app as a credential. systemd does not start a service whose LoadCredential=
+# file is missing, unless SetCredential= gives a default. So until the key is
+# installed the app gets this text, which is not a key, and starts.
+LoadCredential=bank-key.pem:/etc/life-ledger/bank-key.pem
+SetCredential=bank-key.pem:not-installed
+Environment=LIFELEDGER_BANK_KEY_PATH=%d/bank-key.pem
 ExecStart=/opt/life-ledger/life-ledger
 Restart=always
 RestartSec=5

@@ -1,6 +1,6 @@
 # Reading bank accounts
 
-**Status:** accepted on 2027-01-02, not built yet.
+**Status:** accepted on 2027-01-02.
 
 Javi wants the movements of his real bank accounts in the app, downloaded automatically instead of being typed in. They are kept apart from what he enters by hand, so that a later feature can match them to his Expenses and Incomes. Vocabulary in [GLOSSARY.md](../../GLOSSARY.md) (**Bank account**, **Bank transaction**, **Bank connection**, **Account**).
 
@@ -15,7 +15,7 @@ Javi wants the movements of his real bank accounts in the app, downloaded automa
 | Repeats | Recognised by reference, date and amount, and then by date, amount and text, counting occurrences. In doubt, both are kept. The reference is not a unique key. |
 | Totals | A Bank transaction is neither an Expense nor an Income. It counts in no totals and not in the Shared balance. |
 | Listing | Only in a Bank tab, visible only to Javi, read-only and without day totals. |
-| Connection | A Bank connection lasts a limited time and Javi renews it from the app. A banner warns him from 15 days before. What was downloaded stays when a connection ends. |
+| Connection | A Bank connection lasts a limited time and Javi renews it from the app. A banner on every page warns him from 15 days before, once it has ended, and after 3 days in a row without a correct download. What was downloaded stays when a connection ends. |
 | Account tag | Each Bank account has a name and an optional Account tag, unique among Bank accounts. It changes nothing in Expenses or Shared: later matching will use it. |
 | Private key | In a root-only file on the box. Without it the app starts, with the bank features off. |
 | Out of scope | Matching Bank transactions to Expenses and Incomes is a later feature. |

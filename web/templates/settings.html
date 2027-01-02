@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings · Life Ledger</title>
+    <link rel="stylesheet" href="{{ asset "style.css" }}" />
+    <link rel="icon" type="image/svg+xml" href="{{ asset "favicon.svg" }}" />
+  </head>
+  <body>
+    {{ template "header" .Chrome }}
+
+    <main class="wrap settings">
+      <h2>Settings</h2>
+      {{ with .Notice }}
+      <p class="notice{{ if .Good }} good{{ end }}" role="status">{{ .Text }}</p>
+      {{ end }}
+      {{ range .Connections }}
+      <section class="panel bank" aria-labelledby="bank-{{ .ID }}">
+        <div class="bank-head">
+          <div>
+            <h3 id="bank-{{ .ID }}">{{ .Bank }}</h3>
+            <p class="bank-state{{ if .Ended }} ended{{ end }}">{{ if .Ended }}Ended{{ if .EndDate }} on {{ .EndDate }}{{ end }}{{ else }}Connected until {{ .EndDate }}{{ end }}</p>
+          </div>
+          {{ if $.ConnectingOn }}
+          <form method="post" action="/settings/bank/connect">
+            <input type="hidden" name="bank" value="{{ .Bank }}" />
+            <input type="hidden" name="country" value="{{ .Country }}" />
+            <button class="ghost" type="submit" aria-label="Renew {{ .Bank }}">Renew</button>
+          </form>
+          {{ end }}
+        </div>
+        <ul class="bank-accounts" aria-label="Bank accounts">
+          {{ range .Accounts }}
+          <li>
+            <span>{{ .Label }}</span>
+            <span class="download">
+              {{ if not .Connected }}<span class="off">Not connected</span>{{ end }}
+              {{ if .Unreadable }}<span class="off">The bank doesn't give its Bank transactions</span>{{ end }}
+              {{ if .Running }}<span>Downloading…</span>{{ else if .Failed }}<span class="failed">Download failed</span>{{ end }}
+              {{ if .DownloadedAt }}<span class="off">{{ if or .Running .Failed }}Last downloaded{{ else }}Downloaded{{ end }} {{ .DownloadedAt }}</span>{{ else if not (or .Running .Failed .Unreadable) }}<span class="off">Not downloaded yet</span>{{ end }}
+              {{ if .CanRetry }}
+              <form method="post" action="/settings/bank/accounts/{{ .ID }}/retry">
+                <button class="ghost" type="submit" aria-label="Retry the download of {{ .Label }}">Retry</button>
+              </form>
+              {{ end }}
+            </span>
+            {{ if .Gap }}<span class="gap">Older days are missing. Renew the bank to get them.</span>{{ end }}
+            <details{{ if .NameError }} open{{ end }}>
+              <summary aria-label="Name and tag of {{ .Label }}">Name and tag</summary>
+              <form method="post" action="/settings/bank/accounts/{{ .ID }}" autocomplete="off">
+                <div>
+                  <label for="name-{{ .ID }}">Name</label>
+                  <input id="name-{{ .ID }}" type="text" name="name" value="{{ .Name }}" />
+                </div>
+                <div>
+                  <label for="tag-{{ .ID }}">Tag you use for it in Expenses, if any</label>
+                  <input id="tag-{{ .ID }}" type="text" name="tag" value="{{ .Tag }}" placeholder="@work" autocapitalize="off"{{ if .NameError }} aria-invalid="true" aria-describedby="name-error-{{ .ID }}"{{ end }} />
+                </div>
+                <button class="ghost" type="submit">Save</button>
+                {{ if .NameError }}<p class="gate-bad" id="name-error-{{ .ID }}" role="alert">{{ .NameError }}</p>{{ end }}
+              </form>
+            </details>
+          </li>
+          {{ end }}
+        </ul>
+      </section>
+      {{ end }}
+      <section class="panel" aria-labelledby="connect-bank">
+        <h3 id="connect-bank">Connect a bank</h3>
+        {{ if not .ConnectingOn }}
+        <p class="notice">Connecting banks is off: the app has no valid configuration for the bank provider. Its log says why.</p>
+        {{ else if .BanksFailed }}
+        <p class="notice" role="status">The list of banks isn't available: the bank provider failed or took too long. Reload the page to try again.</p>
+        {{ else if not .Banks }}
+        <p class="notice" role="status">The bank provider lists no banks.</p>
+        {{ else }}
+        <form method="post" action="/settings/bank/connect">
+          <input type="hidden" name="country" value="{{ .Country }}" />
+          <label for="bank">Bank</label>
+          <select id="bank" name="bank">
+            {{ range .Banks }}
+            <option value="{{ .Name }}">{{ .Name }}</option>
+            {{ end }}
+          </select>
+          <div class="btnrow"><button class="primary" type="submit">Connect</button></div>
+          <p class="hint">You sign in at the bank and come back here.</p>
+        </form>
+        {{ end }}
+      </section>
+    </main>
+  </body>
+</html>
