@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"slices"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/emepetres/life-ledger/internal/bank"
 	"github.com/emepetres/life-ledger/internal/enablebanking"
+	"github.com/emepetres/life-ledger/internal/expense"
+	"github.com/emepetres/life-ledger/internal/store"
 )
 
 // settingsView is the view model of the Settings page.
@@ -89,7 +92,7 @@ func (v *settingsView) reject(n rejectedName) bool {
 	for _, c := range v.Connections {
 		for i := range c.Accounts {
 			if a := &c.Accounts[i]; a.ID == n.accountID {
-				a.Name, a.Tag, a.NameError = n.name, n.tag, n.text
+				a.Name, a.Tag, a.NameError = n.name, n.tag, n.reason
 				return true
 			}
 		}
@@ -132,4 +135,42 @@ func endDate(c bank.Connection, now time.Time) string {
 		return ""
 	}
 	return c.ValidUntil.In(now.Location()).Format(bankDateLayout)
+}
+
+// rejectedName is a name and a tag for a Bank account that were not saved, as Javi typed
+// them, and why.
+type rejectedName struct {
+	accountID         int64
+	name, tag, reason string
+}
+
+// handleNameBankAccount saves the name and the Account tag that Javi gives a Bank
+// account. A tag that cannot be is a 422 back on Settings, with what he typed. No Expense
+// or Income changes (ADR-0017).
+func (s *Server) handleNameBankAccount(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	rejected := rejectedName{accountID: id, name: r.PostFormValue("name"), tag: r.PostFormValue("tag")}
+	tag, ok := expense.ParseTag(rejected.tag)
+	if !ok {
+		rejected.reason = "A tag is one word, without spaces."
+		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, "", &rejected)
+		return
+	}
+	err := s.store.NameBankAccount(r.Context(), id, strings.Join(strings.Fields(rejected.name), " "), tag)
+	if errors.Is(err, store.ErrTagTaken) {
+		rejected.reason = "Another Bank account already has the tag @" + tag + "."
+		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, "", &rejected)
+		return
+	}
+	if respondStoreErr(w, r, "naming Bank account", id, err) {
+		return
+	}
+	http.Redirect(w, r, settingsPath+"?"+resultParam+"="+resultNamed, http.StatusSeeOther)
 }

@@ -2,15 +2,12 @@ package server
 
 import (
 	"context"
-	"errors"
 	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/emepetres/life-ledger/internal/bank"
-	"github.com/emepetres/life-ledger/internal/expense"
-	"github.com/emepetres/life-ledger/internal/store"
 )
 
 // bankView is the view model of the Bank tab.
@@ -140,42 +137,4 @@ func formatMoney(amount int64, currency string) string {
 		return "€" + text
 	}
 	return text + " " + currency
-}
-
-// rejectedName is a name and a tag for a Bank account that were not saved, as Javi typed
-// them, and why.
-type rejectedName struct {
-	accountID       int64
-	name, tag, text string
-}
-
-// handleNameBankAccount saves the name and the Account tag that Javi gives a Bank
-// account. A tag that cannot be is a 422 back on Settings, with what he typed. No Expense
-// or Income changes (ADR-0017).
-func (s *Server) handleNameBankAccount(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseID(w, r)
-	if !ok {
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad request", http.StatusBadRequest)
-		return
-	}
-	rejected := rejectedName{accountID: id, name: r.PostFormValue("name"), tag: r.PostFormValue("tag")}
-	tag, ok := expense.ParseTag(rejected.tag)
-	if !ok {
-		rejected.text = "A tag is one word, without spaces."
-		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, "", &rejected)
-		return
-	}
-	err := s.store.NameBankAccount(r.Context(), id, strings.Join(strings.Fields(rejected.name), " "), tag)
-	if errors.Is(err, store.ErrTagTaken) {
-		rejected.text = "Another Bank account already has the tag @" + tag + "."
-		s.renderSettingsWith(w, r, http.StatusUnprocessableEntity, "", &rejected)
-		return
-	}
-	if respondStoreErr(w, r, "naming Bank account", id, err) {
-		return
-	}
-	http.Redirect(w, r, settingsPath+"?"+resultParam+"="+resultNamed, http.StatusSeeOther)
 }

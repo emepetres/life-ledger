@@ -120,7 +120,9 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      and the rest answer her with 404. `/settings` (settings.go,
                      Javi only) shows his Bank connections with their accounts
                      and the banks that can be connected, and opens even if the
-                     provider fails. connect.go connects and renews a bank:
+                     provider fails. It also saves the name and the Account tag
+                     of a Bank account (`POST /settings/bank/accounts/{id}`).
+                     connect.go connects and renews a bank:
                      `POST /settings/bank/connect` sends Javi to sign in with a
                      random state, kept in memory, valid once and for 30
                      minutes, and `GET /settings/bank/callback` takes him back
@@ -130,9 +132,7 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      (`POST /settings/bank/accounts/{id}/retry`). banktab.go is
                      the Bank tab (`GET /bank`, Javi only, read-only): the Bank
                      transactions of every Bank account, in the same pages as the
-                     other tabs. It also saves the name and the Account tag of a
-                     Bank account (`POST /settings/bank/accounts/{id}`). bankwarning.go
-                     makes the banners about banks that need Javi, one for each
+                     other tabs. bankwarning.go makes the banners about banks that need Javi, one for each
                      bank: from 15 days before its connection ends, once ended,
                      and after 3 days in a row without a correct download. They
                      are worked out on each page, and none is stored.
