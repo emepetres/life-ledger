@@ -34,7 +34,11 @@ func startWith(t *testing.T, env map[string]string) (*httptest.Server, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	h, err := server.New(st, bankOptions(func(name string) string { return env[name] })...)
+	opts, downloads := bankOptions(func(name string) string { return env[name] }, st)
+	if downloads != nil {
+		t.Cleanup(downloads.Stop)
+	}
+	h, err := server.New(st, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/emepetres/life-ledger/internal/bank"
 	"github.com/emepetres/life-ledger/internal/enablebanking"
 )
 
@@ -35,7 +34,7 @@ type connectionView struct {
 	// EndDate is the day it ends or ended. Empty if it ended before its time, on a day
 	// that is not known.
 	EndDate  string
-	Accounts []bank.Account
+	Accounts []accountView
 }
 
 // handleSettings renders the Settings page, which only Javi can reach.
@@ -78,10 +77,14 @@ func (s *Server) connectionViews(ctx context.Context) ([]connectionView, error) 
 	if err != nil {
 		return nil, err
 	}
+	// Asked before and after reading the accounts: one that ends or starts meanwhile
+	// would look as interrupted.
+	before := s.running()
 	accounts, err := s.store.ListBankAccounts(ctx)
 	if err != nil {
 		return nil, err
 	}
+	after := s.running()
 	now := s.now()
 	var views []connectionView
 	for _, c := range connections {
@@ -91,7 +94,7 @@ func (s *Server) connectionViews(ctx context.Context) ([]connectionView, error) 
 		}
 		for _, a := range accounts {
 			if a.ConnectionID == c.ID {
-				v.Accounts = append(v.Accounts, a)
+				v.Accounts = append(v.Accounts, s.accountView(a, before[a.ID] || after[a.ID], v.Ended, now))
 			}
 		}
 		views = append(views, v)

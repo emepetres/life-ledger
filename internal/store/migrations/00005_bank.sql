@@ -27,6 +27,7 @@ CREATE TABLE bank_account (
   tag                 TEXT,                       -- Account tag, given by Javi, without '@'
   covered_until       TEXT,                       -- day up to which it is downloaded without gaps
   downloaded_at       TEXT,                       -- last correct download, timestamp, UTC
+  download_error      TEXT,                       -- code of why the last download did not end well; NULL if it did
   connected           INTEGER NOT NULL DEFAULT 1, -- 0 if the last renewal did not bring it
   created_at          TEXT NOT NULL
 );

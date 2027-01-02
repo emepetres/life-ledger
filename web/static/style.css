@@ -112,6 +112,10 @@ h1 { font-size: 18px; margin: 0; }
   padding: 8px 0; border-top: 1px solid var(--line);
 }
 .bank-accounts .off { font-size: 13px; color: var(--muted); }
+.bank-accounts .download { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 13px; }
+.bank-accounts .failed { color: var(--danger); }
+.bank-accounts .download .ghost { min-height: 40px; }
+.bank-accounts .gap { flex-basis: 100%; font-size: 13px; color: var(--split); }
 
 /* ---- quick-add rail ---- */
 .entry {

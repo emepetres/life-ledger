@@ -3,11 +3,15 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	// Embed the timezone database in the binary (ADR-0010). The server resolves
@@ -45,7 +49,6 @@ func main() {
 	if err != nil {
 		log.Fatalf("opening database: %v", err)
 	}
-	defer func() { _ = st.Close() }()
 
 	// Real authentication is always on (ADR-0004): identical path locally and in
 	// production, so the shipped auth is exercised in local QA too.
@@ -54,8 +57,8 @@ func main() {
 		log.Fatalf("configuring auth: %v", err)
 	}
 
-	opts := append([]server.Option{server.WithGuard(guard)}, bankOptions(os.Getenv)...)
-	handler, err := server.New(st, opts...)
+	bankOpts, downloads := bankOptions(os.Getenv, st)
+	handler, err := server.New(st, append([]server.Option{server.WithGuard(guard)}, bankOpts...)...)
 	if err != nil {
 		log.Fatalf("building server: %v", err)
 	}
@@ -71,10 +74,49 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	// systemd stops the service with SIGTERM, on each release too.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		log.Fatalf("listening: %v", err)
+	}
 	log.Printf("Life Ledger listening on %s", addr)
-	if err := srv.ListenAndServe(); err != nil {
+	err = serve(ctx, srv, ln)
+	// The downloads go before the store that they write to.
+	if downloads != nil {
+		downloads.Stop()
+	}
+	if closeErr := st.Close(); closeErr != nil {
+		log.Printf("closing database: %v", closeErr)
+	}
+	if err != nil {
 		log.Fatalf("server stopped: %v", err)
 	}
+	log.Printf("Life Ledger stopped")
+}
+
+// shutdownTimeout is how long the requests in progress have to finish when the app
+// stops. The longest wait for the bank provider is 10 seconds.
+const shutdownTimeout = 12 * time.Second
+
+// serve answers requests from ln until ctx ends, and then lets the ones in progress
+// finish. It returns an error only if the server fails.
+func serve(ctx context.Context, srv *http.Server, ln net.Listener) error {
+	failed := make(chan error, 1)
+	go func() { failed <- srv.Serve(ln) }()
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("some requests were cut: %v", err)
+		_ = srv.Close()
+	}
+	return nil
 }
 
 // authConfig assembles the auth settings from the environment (ADR-0004):

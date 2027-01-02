@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emepetres/life-ledger/internal/download"
 	"github.com/emepetres/life-ledger/internal/server"
 	"github.com/emepetres/life-ledger/internal/store"
 )
@@ -33,6 +34,9 @@ type bankFixture struct {
 	f    *fakeProvider
 	clk  *editClock
 	javi *http.Client
+	// downloads is the real downloader: wait for it before looking at what it stored
+	// or moving the clock.
+	downloads *download.Downloader
 }
 
 func newBankFixture(t *testing.T) *bankFixture {
@@ -40,9 +44,23 @@ func newBankFixture(t *testing.T) *bankFixture {
 	f := newFakeProvider(t)
 	f.banks = map[string][]string{"ES": {"Made-up Savings", "Invented Bank"}}
 	clk := &editClock{t: testToday.Add(10 * time.Hour)}
-	ts, st := newTwoUserServerAt(t, testToday,
-		server.WithClock(clk.now), server.WithBankProvider(f.client(t), testPublicURL))
-	return &bankFixture{ts: ts, st: st, f: f, clk: clk, javi: as(t, ts, javiPassword)}
+	b := &bankFixture{st: openTempStore(t), f: f, clk: clk}
+	b.restart(t)
+	return b
+}
+
+// restart is a new start of the app on the same database, as after a release.
+func (b *bankFixture) restart(t *testing.T) {
+	t.Helper()
+	if b.downloads != nil {
+		b.downloads.Stop()
+	}
+	client := b.f.client(t)
+	b.downloads = download.New(b.st, client, b.clk.now)
+	t.Cleanup(b.downloads.Stop)
+	b.ts = newTwoUserServerOver(t, b.st, testToday, server.WithClock(b.clk.now),
+		server.WithBankProvider(client, testPublicURL), server.WithDownloads(b.downloads))
+	b.javi = as(t, b.ts, javiPassword)
 }
 
 // start chooses bank in Settings and returns the state that the app sent with Javi.
@@ -288,6 +306,7 @@ func TestRenewingGoesOnWithTheSameBankAccounts(t *testing.T) {
 	b := newBankFixture(t)
 	b.connect(t, "Made-up Savings", travel)
 	b.connect(t, "Invented Bank", everyday, savings)
+	b.downloads.Wait()
 
 	b.clk.t = b.clk.t.AddDate(0, 0, 200)
 	_, page := getAs(t, b.javi, b.ts, "/settings")
@@ -340,6 +359,7 @@ func TestTheLogsHoldNoBankData(t *testing.T) {
 			if resp.StatusCode != http.StatusSeeOther {
 				t.Errorf("coming back: status %d, want 303", resp.StatusCode)
 			}
+			b.downloads.Wait()
 			getAs(t, b.javi, b.ts, "/settings")
 			wantOut(t, logged.String(), append(secrets, state)...)
 			if name != "all goes well" && logged.Len() == 0 {

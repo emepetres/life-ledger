@@ -75,7 +75,7 @@ type settingsNotice struct {
 
 // settingsNotices is the message of each result.
 var settingsNotices = map[string]settingsNotice{
-	resultConnected:   {Text: "The bank is connected.", Good: true},
+	resultConnected:   {Text: "The bank is connected. Its history is downloading: reload this page to see how it goes.", Good: true},
 	resultRefused:     {Text: "That sign-in is no longer valid, so nothing was connected. Start again from here."},
 	resultCancelled:   {Text: "You cancelled at the bank, so nothing was connected."},
 	resultBankError:   {Text: "The bank reported a problem, so nothing was connected. Try again later."},
@@ -200,6 +200,7 @@ func (s *Server) finishSignIn(ctx context.Context, query url.Values) (result str
 		log.Printf("storing a bank connection: %v", err)
 		return resultNotStored
 	}
+	s.downloadAfterSignIn(ctx, session)
 	return resultConnected
 }
 
