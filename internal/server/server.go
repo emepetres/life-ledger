@@ -418,7 +418,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 	v.FocusIfFresh = !v.Autofocus && v.Page == 1
 	v.Preview = buildPreview(v.Raw, v.Intent, expense.Submit(v.Intent, v.Raw, now), false, v.CancelPath)
 	if s.proto198 && !isCarla(r) {
-		proto, err := s.buildProto(w, r, v, now)
+		proto, err := s.buildProto(r, now)
 		if err != nil {
 			log.Printf("building prototype 198: %v", err)
 			http.Error(w, "internal error", http.StatusInternalServerError)

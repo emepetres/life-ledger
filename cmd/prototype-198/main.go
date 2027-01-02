@@ -1,4 +1,4 @@
-// Command prototype-198 runs the real app with the variants of issue #198, a
+// Command prototype-198 runs the real app with the Summary page of issue #198, a
 // scratch database of made-up data, a frozen date and no login. Throwaway.
 package main
 
