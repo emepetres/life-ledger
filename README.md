@@ -29,8 +29,11 @@ without a session; everything else requires one.
 | -------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `LIFELEDGER_ADDR`          | `:8080`       | Listen address (`host:port` or `:port`).                                                                                                                                                                              |
 | `LIFELEDGER_DB_PATH`       | `./data/expenses.db` | SQLite database file; created (with its parent directory) if absent, opened as-is otherwise.                                                                                                                                            |
+| `LIFELEDGER_BANK_APP_ID`   | _(optional)_  | Id of the application registered at Enable Banking, the provider that reads bank accounts (ADR-0017). The bank features need this, `LIFELEDGER_BANK_KEY_PATH` and `LIFELEDGER_PUBLIC_URL`: if one is missing or wrong, the app logs why and starts with them off. |
+| `LIFELEDGER_BANK_KEY_PATH` | _(optional)_  | File with that application's RSA private key, in PEM format. |
 | `LIFELEDGER_CARLA_PASSWORD_HASH` | _(optional)_ | bcrypt hash of Carla's password. Unset, only Javi can log in. Carla sees only the Shared tab (ADR-0015). |
 | `LIFELEDGER_PASSWORD_HASH` | _(required)_  | bcrypt hash of Javi's password (generate with `make hash-password`). The app won't boot without it.                                                                                                               |
+| `LIFELEDGER_PUBLIC_URL`    | _(optional)_  | Address the app is reached at, such as `https://ledger.carnero.net`, for the bank to send Javi back to. |
 | `LIFELEDGER_SECURE_COOKIE` | `false`       | Sets the session cookie's `Secure` flag. Leave off for local `http://localhost`; set `true` in production (HTTPS).                                                                                                    |
 | `LIFELEDGER_SESSION_KEY`   | _(ephemeral)_ | Session-cookie signing secret. **Required** when `LIFELEDGER_SECURE_COOKIE=true` (production). Left unset for local QA, a random key is generated per boot (sessions drop on restart). Rotating it logs everyone out. |
 
@@ -95,6 +98,7 @@ cmd/life-ledger/     entrypoint (reads config, wires auth, starts the server)
 cmd/hashpw/          helper: bcrypt-hash a password for LIFELEDGER_PASSWORD_HASH
 internal/server/     HTTP handlers: home page, add/edit/delete, login/logout, health
 internal/auth/       session cookie, rate limiter, and the protective middleware
+internal/enablebanking/  client for the provider that reads bank accounts
 internal/store/      SQLite persistence (self-creating, embedded migrations)
 internal/expense/    free-text entry parser and the Expense record
 web/                 go:embed'd templates and static assets

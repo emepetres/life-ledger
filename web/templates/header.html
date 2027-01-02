@@ -1,0 +1,28 @@
+{{ define "header" }}
+<header class="app-header">
+  <div class="logo" aria-hidden="true">£</div>
+  <div>
+    <h1>Life Ledger</h1>
+    <div class="sub">Personal expense register</div>
+  </div>
+  {{ if .IsJavi }}
+  <nav class="tabs" aria-label="Ledger views">
+    <a href="/"{{ if eq .Active "/" }} class="active" aria-current="page"{{ end }}>Expenses</a>
+    <a href="/shared"{{ if eq .Active "/shared" }} class="active" aria-current="page"{{ end }}>Shared</a>
+  </nav>
+  {{ end }}
+  <div class="tools">
+    {{ if .IsJavi }}
+    <a class="ghost icon-btn{{ if eq .Active "/settings" }} active{{ end }}" href="/settings" aria-label="Settings" title="Settings"{{ if eq .Active "/settings" }} aria-current="page"{{ end }}>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </a>
+    {{ end }}
+    <form class="logout" method="post" action="/logout">
+      <button class="ghost" type="submit">Log out</button>
+    </form>
+  </div>
+</header>
+{{ end }}

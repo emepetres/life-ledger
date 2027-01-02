@@ -77,6 +77,8 @@ type Server struct {
 	// backs the login/logout routes. Nil leaves the app unguarded, which only the
 	// non-auth handler tests do — production always wires a guard (see cmd).
 	guard *auth.Guard
+	// banks is the provider of the bank features, nil when they are off (ADR-0017).
+	banks BankProvider
 }
 
 // Option customises a Server at construction time.
@@ -129,63 +131,118 @@ func New(store Store, opts ...Option) (http.Handler, error) {
 	}
 
 	mux := http.NewServeMux()
-
-	// Static assets (including the vendored htmx script). Unauthenticated.
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
-
-	// Unauthenticated health check for platform probes.
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		fmt.Fprintln(w, "ok")
-	})
-
-	// Live preview: parse the in-progress line and render the fragment htmx swaps
-	// into the quick-add box as the user types. Reuses the same parser as /add.
-	mux.HandleFunc("POST /preview", s.handlePreview)
-
-	// Add an expense: parse, re-validate the save gate server-side, persist.
-	mux.HandleFunc("POST /add", s.handleAdd)
-
-	// Edit a record in place, kind-qualified for {expense, income} (ADR-0009):
-	// GET loads its canonical entry line back into the quick-add box (edit mode);
-	// POST re-validates the save gate and updates it, keeping the identity and
-	// refreshing updated_at. Both reuse the add path's parse + preview + save-gate
-	// machinery so editing behaves identically to adding, switching only the store
-	// method by kind. An unknown kind is a 404.
-	mux.HandleFunc("GET /edit/{kind}/{id}", s.handleEditForm)
-	mux.HandleFunc("POST /edit/{kind}/{id}", s.handleEditSave)
-
-	// Delete a record, kind-qualified for {expense, income}. Deleting a fronted
-	// expense cascade-deletes its paybacks at the schema level (ADR-0009).
-	mux.HandleFunc("POST /delete/{kind}/{id}", s.handleDelete)
-
-	// Start a payback: prime the quick-add box in income mode, pre-linked to this
-	// expense (the link is set out-of-band, never typed). A 404 for an unknown id.
-	mux.HandleFunc("GET /payback/{id}", s.handlePaybackStart)
-
-	// Forgive what Carla owes Javi on the Shared balance (ADR-0016).
-	mux.HandleFunc("POST /forgive", s.handleForgive)
-
-	// The Shared tab: the shared expenses and settlements, with who owes whom.
-	// It is the only page Carla sees.
-	mux.HandleFunc("GET /shared", s.handleShared)
-
-	// Home page (the ordinary tab). Registered last as the catch-all for "/" so
-	// unknown paths 404.
-	mux.HandleFunc("GET /{$}", s.handleHome)
+	for _, rt := range s.routes(staticFS) {
+		mux.Handle(rt.pattern, rt.handler)
+	}
 
 	if s.guard == nil {
 		return mux, nil
 	}
+	// Auth on: the guard's middleware gates everything except the login page, static
+	// assets, and the health check, and then Carla is confined to her routes.
+	return s.guard.Middleware(confineCarla(mux), unauthenticatedOK), nil
+}
 
-	// Auth on: the login page and logout route, plus the guard's middleware gating
-	// everything except the login page, static assets, and the health check.
-	mux.HandleFunc("GET /login", s.handleLoginForm)
-	mux.HandleFunc("POST /login", s.handleLogin)
-	mux.HandleFunc("POST /logout", s.handleLogout)
+// route is one entry of the route table: a mux pattern, method included, and its
+// handler.
+type route struct {
+	pattern string
+	handler http.Handler
+}
 
-	return s.guard.Middleware(mux, unauthenticatedOK), nil
+// routes is every route of the app. New registers them all from here, so that a
+// test can go through them (a ServeMux cannot list its own).
+func (s *Server) routes(staticFS fs.FS) []route {
+	return []route{
+		// Static assets (including the vendored htmx script). Unauthenticated.
+		{"GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS))},
+
+		// Unauthenticated health check for platform probes.
+		{"GET /health", http.HandlerFunc(handleHealth)},
+
+		// Live preview: parse the in-progress line and render the fragment htmx swaps
+		// into the quick-add box as the user types. Reuses the same parser as /add.
+		{"POST /preview", http.HandlerFunc(s.handlePreview)},
+
+		// Add an expense: parse, re-validate the save gate server-side, persist.
+		{"POST /add", http.HandlerFunc(s.handleAdd)},
+
+		// Edit a record in place, kind-qualified for {expense, income} (ADR-0009):
+		// GET loads its canonical entry line back into the quick-add box (edit mode);
+		// POST re-validates the save gate and updates it, keeping the identity and
+		// refreshing updated_at. Both reuse the add path's parse + preview + save-gate
+		// machinery so editing behaves identically to adding, switching only the store
+		// method by kind. An unknown kind is a 404.
+		{"GET /edit/{kind}/{id}", http.HandlerFunc(s.handleEditForm)},
+		{"POST /edit/{kind}/{id}", http.HandlerFunc(s.handleEditSave)},
+
+		// Delete a record, kind-qualified for {expense, income}. Deleting a fronted
+		// expense cascade-deletes its paybacks at the schema level (ADR-0009).
+		{"POST /delete/{kind}/{id}", http.HandlerFunc(s.handleDelete)},
+
+		// Start a payback: prime the quick-add box in income mode, pre-linked to this
+		// expense (the link is set out-of-band, never typed). A 404 for an unknown id.
+		{"GET /payback/{id}", http.HandlerFunc(s.handlePaybackStart)},
+
+		// Forgive what Carla owes Javi on the Shared balance (ADR-0016).
+		{"POST /forgive", http.HandlerFunc(s.handleForgive)},
+
+		// The Shared tab: the shared expenses and settlements, with who owes whom.
+		// It is the only page Carla sees.
+		{"GET /shared", http.HandlerFunc(s.handleShared)},
+
+		// Settings, only for Javi: the banks that can be connected (ADR-0017).
+		{"GET /settings", http.HandlerFunc(s.handleSettings)},
+
+		// Home page (the ordinary tab). Only "/" itself, so unknown paths 404.
+		{"GET /{$}", http.HandlerFunc(s.handleHome)},
+
+		// The login page and logout route. They need the guard, which only tests leave
+		// out.
+		{"GET /login", http.HandlerFunc(s.handleLoginForm)},
+		{"POST /login", http.HandlerFunc(s.handleLogin)},
+		{"POST /logout", http.HandlerFunc(s.handleLogout)},
+	}
+}
+
+// carlaRoutes is everything Carla can reach, by route pattern. Any other route, so
+// any new one, answers her with 404 (ADR-0015). The ones that take a record's id
+// still check that it belongs to the Shared tab.
+var carlaRoutes = map[string]bool{
+	"GET /static/":             true,
+	"GET /health":              true,
+	"GET /login":               true,
+	"POST /login":              true,
+	"POST /logout":             true,
+	"GET /{$}":                 true, // sends her to the Shared tab
+	"GET /shared":              true,
+	"POST /preview":            true,
+	"POST /add":                true,
+	"GET /edit/{kind}/{id}":    true,
+	"POST /edit/{kind}/{id}":   true,
+	"POST /delete/{kind}/{id}": true,
+	"GET /payback/{id}":        true,
+}
+
+// confineCarla answers Carla with 404 for every route of mux outside carlaRoutes.
+// It looks before the mux does, so that not even a 405 tells her a path exists.
+func confineCarla(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isCarla(r) {
+			if _, pattern := mux.Handler(r); !carlaRoutes[pattern] {
+				http.NotFound(w, r)
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// handleHealth answers the platform's probes.
+func handleHealth(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	fmt.Fprintln(w, "ok")
 }
 
 // unauthenticatedOK reports whether a request may bypass the auth middleware: the
@@ -197,11 +254,12 @@ func unauthenticatedOK(r *http.Request) bool {
 	return p == "/login" || p == "/health" || strings.HasPrefix(p, "/static/")
 }
 
-// Tab paths and the form value that tells /add and /preview which tab a line was
+// Tab and page paths, and the form value that tells /add and /preview which tab a line was
 // typed in.
 const (
 	ordinaryPath = "/"
 	sharedPath   = "/shared"
+	settingsPath = "/settings"
 	tabShared    = "shared"
 )
 
@@ -391,8 +449,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 		v.EditKind = routeKind(v.Intent)
 	}
 	v.Shared = v.Intent.IsShared()
-	v.ShowTabs = !isCarla(r)
-	v.IsJavi = !isCarla(r)
+	v.Chrome = chrome(r, tabPath(v.Shared))
 	v.Today = now.Format(forgiveDateLayout)
 	if v.Shared {
 		balance, err := s.sharedBalance(r.Context())
