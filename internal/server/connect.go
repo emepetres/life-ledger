@@ -51,7 +51,7 @@ const (
 // difference between the clocks does not take it past the limit.
 const consentMargin = 5 * time.Minute
 
-// resultParam tells Settings, in its address, how connecting a bank went.
+// resultParam tells Settings, in its address, how what Javi did there went.
 const resultParam = "result"
 
 // The ways in which connecting a bank can end.
@@ -66,6 +66,9 @@ const (
 	resultNotStarted  = "not-started"
 	resultUnknownBank = "unknown-bank"
 )
+
+// resultNamed is that the name and the tag of a Bank account were saved.
+const resultNamed = "named"
 
 // settingsNotice is a message at the top of Settings.
 type settingsNotice struct {
@@ -84,6 +87,7 @@ var settingsNotices = map[string]settingsNotice{
 	resultNotStored:   {Text: "The connection couldn't be stored. Try again."},
 	resultNotStarted:  {Text: "The sign-in couldn't start: the bank provider failed or took too long. Try again later."},
 	resultUnknownBank: {Text: "Choose a bank from the list."},
+	resultNamed:       {Text: "Saved.", Good: true},
 }
 
 // handleConnectBank sends Javi to sign in at the bank that the form names. Connecting

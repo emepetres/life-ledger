@@ -13,7 +13,7 @@ func TestBankAccountLabel(t *testing.T) {
 		account bank.Account
 		want    string
 	}{
-		"tag before name":     {bank.Account{Bank: "Made-up Bank", IBAN: iban, Name: "Joint", Tag: "home"}, "home"},
+		"tag before name":     {bank.Account{Bank: "Made-up Bank", IBAN: iban, Name: "Joint", Tag: "home"}, "@home"},
 		"name":                {bank.Account{Bank: "Made-up Bank", IBAN: iban, Name: "Joint"}, "Joint"},
 		"bank and digits":     {bank.Account{Bank: "Made-up Bank", IBAN: iban, Currency: "EUR"}, "Made-up Bank ··1234"},
 		"no IBAN":             {bank.Account{Bank: "Made-up Bank", Currency: "USD"}, "Made-up Bank (USD, no IBAN)"},

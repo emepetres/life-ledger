@@ -258,6 +258,18 @@ func ParseAmount(s string) (int, bool) {
 	return amountMinorUnits(s), true
 }
 
+// ParseTag reads an Account tag given on its own, with or without its '@', as the entry
+// line would: one word, returned without the '@'. Blank is no tag, "". It reports false
+// for anything that could not be a tag there.
+func ParseTag(s string) (string, bool) {
+	words := strings.Fields(s)
+	if len(words) == 0 {
+		return "", true
+	}
+	tag := strings.TrimPrefix(words[0], "@")
+	return tag, len(words) == 1 && tag != ""
+}
+
 // splitDecimal splits a bare number into its integer and fractional parts,
 // accepting either decimal separator.
 func splitDecimal(tok string) (intPart, fracPart string, hasFrac bool) {

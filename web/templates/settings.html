@@ -46,6 +46,21 @@
               {{ end }}
             </span>
             {{ if .Gap }}<span class="gap">Older days are missing. Renew the bank to get them.</span>{{ end }}
+            <details{{ if .NameError }} open{{ end }}>
+              <summary aria-label="Name and tag of {{ .Label }}">Name and tag</summary>
+              <form method="post" action="/settings/bank/accounts/{{ .ID }}" autocomplete="off">
+                <div>
+                  <label for="name-{{ .ID }}">Name</label>
+                  <input id="name-{{ .ID }}" type="text" name="name" value="{{ .Name }}" />
+                </div>
+                <div>
+                  <label for="tag-{{ .ID }}">Tag you use for it in Expenses, if any</label>
+                  <input id="tag-{{ .ID }}" type="text" name="tag" value="{{ .Tag }}" placeholder="@work" autocapitalize="off"{{ if .NameError }} aria-invalid="true" aria-describedby="name-error-{{ .ID }}"{{ end }} />
+                </div>
+                <button class="ghost" type="submit">Save</button>
+                {{ if .NameError }}<p class="gate-bad" id="name-error-{{ .ID }}" role="alert">{{ .NameError }}</p>{{ end }}
+              </form>
+            </details>
           </li>
           {{ end }}
         </ul>

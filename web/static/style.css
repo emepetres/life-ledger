@@ -69,7 +69,7 @@ h1 { font-size: 18px; margin: 0; }
 .app-header .tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .app-header .icon-btn { --btn: 36px; }
 .app-header .icon-btn.active { background: var(--accent-soft); color: var(--amount); border-color: transparent; }
-.app-header .logout .ghost { min-height: 36px; font-size: 14px; }
+.app-header .logout .ghost { min-height: 36px; font-size: 14px; white-space: nowrap; }
 /* Tab navigation (Expenses / Shared): Javi only — Carla has just the one view. */
 .app-header .tabs { display: flex; gap: 4px; margin-left: 24px; }
 .app-header .tabs a {
@@ -116,6 +116,31 @@ h1 { font-size: 18px; margin: 0; }
 .bank-accounts .failed { color: var(--danger); }
 .bank-accounts .download .ghost { min-height: 40px; }
 .bank-accounts .gap { flex-basis: 100%; font-size: 13px; color: var(--split); }
+
+.bank-accounts details { flex-basis: 100%; font-size: 13px; }
+.bank-accounts summary { cursor: pointer; color: var(--muted); padding: 6px 0; width: fit-content; }
+.bank-accounts details form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding-bottom: 6px; }
+.bank-accounts details form > div { flex: 1 1 220px; }
+.bank-accounts details input {
+  width: 100%; min-height: 40px; padding: 0 10px; color: var(--ink);
+  border: 1.5px solid #cdd2d9; border-radius: 10px; background: #fff;
+}
+.bank-accounts details input[aria-invalid] { border-color: var(--danger); }
+.bank-accounts details .ghost { min-height: 40px; }
+.bank-accounts details .gate-bad { flex-basis: 100%; margin: 0; }
+
+/* ---- Bank tab: one column, read-only ---- */
+.bank-tab { max-width: 760px; }
+.downloads { list-style: none; margin: 0 0 18px; padding: 0 6px; font-size: 13px; }
+.downloads li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 3px 0; }
+.downloads span { overflow-wrap: anywhere; }
+.downloads .off { color: var(--muted); }
+/* The amount may be in any currency and the texts are the bank's: let them wrap. */
+.bank-tab .row { --row-grid: 120px 1fr; }
+.bank-tab .row .amt { overflow-wrap: anywhere; }
+.bank-tab .meta { min-width: 0; }
+.bank-tab .party { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.bank-tab .chip.acct { white-space: normal; overflow-wrap: anywhere; }
 
 /* ---- quick-add rail ---- */
 .entry {
@@ -370,6 +395,9 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
   .row .acts, .pb .acts { grid-area: acts; }
   .amt.stack { align-items: flex-end; }
   .pb-disclosure { margin-top: 4px; }
+
+  /* No actions, so the chips take the whole line. */
+  .bank-tab .row { grid-template-areas: "desc amt" "meta meta"; }
 
   .pager {
     grid-template-columns: 1fr 1fr;

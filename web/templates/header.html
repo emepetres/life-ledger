@@ -9,6 +9,7 @@
   <nav class="tabs" aria-label="Ledger views">
     <a href="/"{{ if eq .Active "/" }} class="active" aria-current="page"{{ end }}>Expenses</a>
     <a href="/shared"{{ if eq .Active "/shared" }} class="active" aria-current="page"{{ end }}>Shared</a>
+    <a href="/bank"{{ if eq .Active "/bank" }} class="active" aria-current="page"{{ end }}>Bank</a>
   </nav>
   {{ end }}
   <div class="tools">

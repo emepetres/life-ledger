@@ -1,11 +1,11 @@
 package store
 
-// White-box where there is no public way in yet: the name and the tag of a Bank
-// account, and the days it has been downloaded.
+// White-box where it sets directly what would take many steps.
 
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"io/fs"
 	"path/filepath"
 	"reflect"
@@ -261,5 +261,42 @@ func TestABankDownloadIsStoredWholeOrNotAtAll(t *testing.T) {
 	}
 	if a := bankAccounts(t, s)["h1"]; !a.CoveredUntil.IsZero() || !a.DownloadedAt.IsZero() || a.DownloadError != bank.DownloadInterrupted {
 		t.Errorf("the account moved: %+v", a)
+	}
+}
+
+// SQLite folds only ASCII letters, so the store compares the tags itself.
+func TestATagNamesOnlyOneBankAccount(t *testing.T) {
+	ctx := context.Background()
+	s := openBankStore(t)
+	connect(t, s, "Made-up Bank", "session-1",
+		bank.Account{IdentificationHash: "h1", UID: "u1", Currency: "EUR"},
+		bank.Account{IdentificationHash: "h2", UID: "u2", Currency: "EUR"})
+	one, two := bankAccounts(t, s)["h1"].ID, bankAccounts(t, s)["h2"].ID
+
+	if err := s.NameBankAccount(ctx, one, "Joint", "Niño"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.NameBankAccount(ctx, two, "Kept", "work"); err != nil {
+		t.Fatal(err)
+	}
+	for _, taken := range []string{"Niño", "niño", "NIÑO"} {
+		if err := s.NameBankAccount(ctx, two, "Lost", taken); !errors.Is(err, ErrTagTaken) {
+			t.Errorf("tag %s: %v, want ErrTagTaken", taken, err)
+		}
+	}
+	if a := bankAccounts(t, s)["h2"]; a.Name != "Kept" || a.Tag != "work" {
+		t.Errorf("a refused tag changed the account: %+v", a)
+	}
+	// Its own tag, in other letters, is not taken; and several may have none.
+	if err := s.NameBankAccount(ctx, one, "Joint", "NIÑO"); err != nil {
+		t.Errorf("changing the case of its own tag: %v", err)
+	}
+	for _, id := range []int64{one, two} {
+		if err := s.NameBankAccount(ctx, id, "", ""); err != nil {
+			t.Errorf("clearing the tag: %v", err)
+		}
+	}
+	if err := s.NameBankAccount(ctx, 999, "x", ""); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown account: %v, want ErrNotFound", err)
 	}
 }
