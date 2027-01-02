@@ -1,0 +1,31 @@
+name: factory-trial
+on:
+  push:
+    branches: [trial/prototype-d]
+permissions:
+  issues: write
+  pull-requests: write
+  actions: read
+  artifact-metadata: read
+  attestations: read
+  checks: read
+  code-quality: read
+  contents: read
+  deployments: read
+  discussions: read
+  packages: read
+  pages: read
+  security-events: read
+  statuses: read
+  vulnerability-alerts: read
+jobs:
+  trial:
+    uses: emepetres/factory/.github/workflows/implement.yml@prototype-trial
+    with:
+      issue: 199
+      title: 'Trial prototype: warn me when a day s spending is unusual'
+      check: make check
+    secrets:
+      HARNESS_CREDENTIAL: ${{ secrets.HARNESS_CREDENTIAL }}
+      FACTORY_APP_KEY: ${{ secrets.FACTORY_APP_KEY }}
+      FACTORY_IMAGES_TOKEN: ${{ secrets.FACTORY_IMAGES_TOKEN }}
