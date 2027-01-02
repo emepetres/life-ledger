@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -82,10 +83,15 @@ func main() {
 		log.Fatalf("listening: %v", err)
 	}
 	log.Printf("Life Ledger listening on %s", addr)
+	var schedule sync.WaitGroup
+	if downloads != nil {
+		schedule.Go(func() { downloads.Run(ctx) })
+	}
 	err = serve(ctx, srv, ln)
 	// The downloads go before the store that they write to.
 	if downloads != nil {
 		downloads.Stop()
+		schedule.Wait()
 	}
 	if closeErr := st.Close(); closeErr != nil {
 		log.Printf("closing database: %v", closeErr)

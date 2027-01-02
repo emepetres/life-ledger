@@ -28,6 +28,8 @@ CREATE TABLE bank_account (
   covered_until       TEXT,                       -- day up to which it is downloaded without gaps
   downloaded_at       TEXT,                       -- last correct download, timestamp, UTC
   download_error      TEXT,                       -- code of why the last download did not end well; NULL if it did
+  read_at             TEXT,                       -- last time the bank was asked, timestamp, UTC
+  reads               INTEGER NOT NULL DEFAULT 0, -- how many times on the day of read_at: banks limit them
   connected           INTEGER NOT NULL DEFAULT 1, -- 0 if the last renewal did not bring it
   created_at          TEXT NOT NULL
 );

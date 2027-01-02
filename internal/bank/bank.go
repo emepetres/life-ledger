@@ -32,6 +32,10 @@ type Connection struct {
 	State      State
 	// LastError is the code of what last went wrong, or "".
 	LastError string
+	// NotDownloadedSince is the last correct download of whichever of its accounts has
+	// waited longest for one, or when that account was first stored if it had none. Zero
+	// if no account can be read.
+	NotDownloadedSince time.Time
 }
 
 // HasEnded reports whether the connection no longer works at now.
@@ -67,6 +71,10 @@ type Account struct {
 	// did or there was none. It is DownloadInterrupted from the start of a download
 	// until its end, so that one cut by a restart does not look as running.
 	DownloadError string
+	// ReadAt is when it was last asked to the bank, whatever came out, and Reads how many
+	// times on that day. Zero if it never was.
+	ReadAt time.Time
+	Reads  int
 	// Connected is false when the bank no longer gave it on the last renewal.
 	Connected bool
 }
