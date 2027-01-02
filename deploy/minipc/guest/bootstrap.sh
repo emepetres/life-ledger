@@ -9,6 +9,8 @@ CRANE_VERSION=v0.22.1
 CRANE_SHA256=0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
 RCLONE_VERSION=v1.75.1
 RCLONE_DEB_SHA256=09c9f7606ed9e31eecc1eec26a89992cf2931a8d2d1a5f0ae2bb1c11630ffb15
+AGE_VERSION=v1.4.0
+AGE_SHA256=63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
@@ -49,6 +51,17 @@ if ! rclone version 2>/dev/null | head -1 | grep -q "rclone $RCLONE_VERSION\$"; 
     "https://downloads.rclone.org/${RCLONE_VERSION}/rclone-${RCLONE_VERSION}-linux-amd64.deb"
   echo "$RCLONE_DEB_SHA256  $tmp/rclone.deb" | sha256sum -c -
   apt-get install -y -qq "$tmp/rclone.deb"
+  rm -rf "$tmp"
+fi
+
+# --- age to encrypt the backup (ADR-0014), pinned and checksum-verified --------
+if [[ $(/usr/local/bin/age --version 2>/dev/null) != "$AGE_VERSION" ]]; then
+  tmp=$(mktemp -d)
+  curl -fsSL -o "$tmp/age.tgz" \
+    "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz"
+  echo "$AGE_SHA256  $tmp/age.tgz" | sha256sum -c -
+  tar -xzf "$tmp/age.tgz" -C "$tmp" age/age
+  install -m 0755 "$tmp/age/age" /usr/local/bin/age
   rm -rf "$tmp"
 fi
 

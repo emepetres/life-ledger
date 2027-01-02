@@ -24,13 +24,15 @@ deploy/minipc/
   guest/life-ledger.service    # the app (DynamicUser, ProtectSystem=strict)
   guest/cloudflared.service    # the tunnel (token from its own env file)
   guest/life-ledger-update.*   # 5-min digest poll, swap, /health check, rollback
-  guest/life-ledger-backup.*   # nightly VACUUM INTO -> gate -> Google Drive (rclone)
+  guest/life-ledger-backup.*   # nightly VACUUM INTO -> gate -> encrypt (age) -> Google Drive (rclone)
+  test/backup_test.sh          # tests of the nightly backup (`make test-backup`, needs age)
 ```
 
 In the guest: binary `/opt/life-ledger/life-ledger`, DB
 `/var/lib/life-ledger/expenses.db`, root-only files `/etc/life-ledger/app.env`,
-`/etc/life-ledger/cloudflared.env`, `/etc/life-ledger/rclone.conf` and
-`/etc/life-ledger/backup.env`.
+`/etc/life-ledger/cloudflared.env`, `/etc/life-ledger/rclone.conf`,
+`/etc/life-ledger/backup.env` and, once the bank is set up,
+`/etc/life-ledger/bank-key.pem`.
 
 ## What only you can do
 
@@ -48,6 +50,9 @@ a password, an account), in this order:
 | 7 | Store every secret in the password manager | step 7d | [#104](https://github.com/emepetres/life-ledger/issues/104) |
 | 8 | Restore `data/` into the guest **before the first real start** | step 8 | [#108](https://github.com/emepetres/life-ledger/issues/108), done |
 | 9 | Pull the plug once (real power-cut test) | step 6 | [#103](https://github.com/emepetres/life-ledger/issues/103), open |
+
+Encrypting the backup and connecting the banks have their own list, in order:
+[Steps for Javi](#steps-for-javi-encrypted-backup-and-banks).
 
 The agent cannot run anything on the box unattended: SSH there is
 password-only. Either type the password when prompted, or install your key once
@@ -94,8 +99,8 @@ What it does:
   the internet.
 - Runs `guest/bootstrap.sh` in the guest: `ca-certificates`, `curl`,
   `unattended-upgrades`, `needrestart`, `cloudflared` from Cloudflare's apt repo
-  (patched by unattended-upgrades), a SHA-256-verified pinned `crane`, the
-  directories and empty root-only env files, and the systemd units.
+  (patched by unattended-upgrades), SHA-256-verified pinned `crane`, `rclone`
+  and `age`, the directories and empty root-only env files, and the systemd units.
 
 Give the guest a fixed DHCP lease in the router if you want a stable address; the
 app never needs one, since nothing connects in.
@@ -212,12 +217,14 @@ job, no app code. `life-ledger-backup.timer` fires at 03:00 Europe/Madrid
    no root-owned `-wal`/`-shm` files can appear next to the DB).
 2. **Gate:** `PRAGMA integrity_check` = `ok` and `goose_db_version` >= 1. A trip
    means no upload, no prune, and a `/fail` ping.
-3. `rclone copyto` to `daily/YYYY-MM-DD.db`, plus `monthly/YYYY-MM.db` on the 1st,
-   labelled by the month that just ended.
-4. `rclone delete --min-age 7d daily/`. Month-ends are kept forever.
-5. Ping healthchecks.io. A missed night, or a `/fail`, emails you.
+3. Encrypt the snapshot with `age` and the public key `AGE_RECIPIENT`. Without the
+   key, or if it fails: no upload, no prune, and a `/fail` ping.
+4. `rclone copyto` to `daily/YYYY-MM-DD.db.age`, plus `monthly/YYYY-MM.db.age` on
+   the 1st, labelled by the month that just ended.
+5. `rclone delete --min-age 7d daily/`. Month-ends are kept forever.
+6. Ping healthchecks.io. A missed night, or a `/fail`, emails you.
 
-The bootstrap installs a pinned, SHA-256-verified `rclone`, `sqlite3`, the script
+The bootstrap installs a pinned, SHA-256-verified `rclone` and `age`, `sqlite3`, the script
 (`/usr/local/sbin/life-ledger-backup`) and both units, but **does not enable the
 timer**: it needs the two files below first. The bootstrap is idempotent, so on
 the existing guest, copy `deploy/minipc/` to the host again (step 1) and
@@ -281,13 +288,17 @@ If your `rclone.conf` holds other remotes, trim it to the `[gdrive]` section fir
 
 ```bash
 # On the Proxmox host
-pct exec 101 -- bash -c 'umask 077; read -rp "ping URL: " u; echo "HEALTHCHECK_URL=$u" >/etc/life-ledger/backup.env'
+pct exec 101 -- bash -c 'umask 077; read -rp "ping URL: " u; f=/etc/life-ledger/backup.env; touch $f; sed -i "/^HEALTHCHECK_URL=/d" $f; echo "HEALTHCHECK_URL=$u" >>$f'
 ```
+
+`backup.env` also needs `AGE_RECIPIENT`, the public key:
+[Steps for Javi](#steps-for-javi-encrypted-backup-and-banks), step 1.
 
 ### 7d. Password manager
 
 Store, as canonical copies (ADR-0011): the contents of `rclone.conf`, the OAuth
-client ID/secret, and the ping URL. The box holds deployment copies only.
+client ID/secret, the ping URL and the `age` key pair. The box holds deployment
+copies only, and never the `age` private key.
 
 ### 7e. Enable and test
 
@@ -295,13 +306,13 @@ client ID/secret, and the ping URL. The box holds deployment copies only.
 # In the guest
 systemctl enable --now life-ledger-backup.timer
 systemctl start life-ledger-backup.service        # a real run
-journalctl -u life-ledger-backup -n 30            # "backup ok: daily/<date>.db"
+journalctl -u life-ledger-backup -n 30            # "backup ok: daily/<date>.db.age"
 systemctl list-timers life-ledger-backup.timer    # next run ~03:00
 ```
 
 Check, in order:
 
-- [ ] Drive has `life-ledger/daily/<today>.db` (the first of each month also
+- [ ] Drive has `life-ledger/daily/<today>.db.age` (the first of each month also
       `monthly/`). Look in the Drive web UI: files created by rclone are visible.
 - [ ] healthchecks.io shows the check **up** with a fresh ping.
 - [ ] **Forced gate failure** emails you. An empty file has no `goose_db_version`:
@@ -319,22 +330,32 @@ systemd-run --wait --collect -P -p User=life-ledger -p DynamicUser=yes \
 rm /var/lib/life-ledger/empty.db
 ```
 
-- [ ] **A snapshot restores.** Download one and check it:
+- [ ] **A snapshot restores.** Download the newest one, decrypt it to a temporary
+      file and check it. It asks for the `age` private key: paste the
+      `AGE-SECRET-KEY-...` line (nothing is shown) and press Enter.
 
 ```bash
 # In the guest, as root
-RCLONE_CONFIG=/etc/life-ledger/rclone.conf rclone copyto \
-  gdrive:life-ledger/daily/$(date +%F).db /root/restore-test.db
-sqlite3 /root/restore-test.db 'PRAGMA integrity_check; SELECT MAX(version_id) FROM goose_db_version;'
-rm /root/restore-test.db
+export RCLONE_CONFIG=/etc/life-ledger/rclone.conf
+SNAPSHOT=$(rclone lsf gdrive:life-ledger/daily --include '*.db.age' | sort | tail -n 1)
+echo "checking $SNAPSHOT"
+rm -f /root/restore-test.db
+rclone copyto "gdrive:life-ledger/daily/$SNAPSHOT" /root/restore-test.db.age &&
+  read -rsp 'age private key: ' AGE_KEY && echo &&
+  age -d -i <(printf '%s\n' "$AGE_KEY") -o /root/restore-test.db /root/restore-test.db.age &&
+  sqlite3 /root/restore-test.db 'PRAGMA integrity_check; SELECT MAX(version_id) FROM goose_db_version; SELECT COUNT(*) FROM expense;'
+unset AGE_KEY
+rm -f /root/restore-test.db /root/restore-test.db.age
 ```
+
+It prints `ok`, the migration version and the number of expenses.
 
 ### Accepted risks (from #99)
 
-Unencrypted: a compromise of the Google account or of the box's `drive.file`
-token exposes the full history. RPO is up to 24h (amends ADR-0010). `age`
-encryption is the planned upgrade; the gate already runs producer-side so it slots
-in unchanged.
+RPO is up to 24h (amends ADR-0010). Snapshots from before the encryption stay
+unencrypted on Drive: a compromise of the Google account or of the box's
+`drive.file` token exposes them, but they hold no bank data. Losing the `age`
+private key loses every encrypted snapshot.
 
 ### Verified 2026-10-04
 
@@ -361,6 +382,107 @@ Old snapshots: only the **monthly** ones (`2026-07`, `2026-08`) were uploaded to
 `gdrive:life-ledger/monthly/` (`rclone copy`, which keeps modification times).
 The old dailies (2026-09-06..12) were **not** uploaded: they are older than 7 days,
 so the next run's prune would delete them. They stay in the local archive.
+
+## Steps for Javi: encrypted backup and banks
+
+Do these once, **after the pull request of
+[#234](https://github.com/emepetres/life-ledger/issues/234) is merged**, and in this
+order: no real bank data may be stored before the backup is encrypted (ADR-0014,
+ADR-0017). The app keeps working as before until step 3.
+
+### Step 1. Create the `age` key pair
+
+On the dev machine:
+
+```pwsh
+winget install FiloSottile.age     # then open a new terminal
+age-keygen                         # prints both keys and writes no file
+```
+
+1. Save both keys in the password manager: the private one (the
+   `AGE-SECRET-KEY-...` line) and the public one (`age1...`, about 2,000 characters
+   long). **Without the private key no encrypted snapshot can be opened**, and it
+   must never be on the box. Clear the terminal afterwards.
+2. Put the **public** one on the box:
+
+```bash
+# On the Proxmox host
+pct exec 101 -- bash -c 'umask 077; read -rp "age PUBLIC key (age1...): " k; [[ $k == age1* ]] || { echo "not a public key, nothing written"; exit 1; }; f=/etc/life-ledger/backup.env; sed -i "/^AGE_RECIPIENT=/d" $f && echo "AGE_RECIPIENT=$k" >>$f && echo saved'
+```
+
+### Step 2. Update the backup and check a restore
+
+The updater only swaps the app's binary. The scripts and the units come from the
+bootstrap, which also installs `age` and prepares the app's unit for the bank key.
+
+```pwsh
+# From the repo root on the dev machine
+git switch main; git pull
+scp -r deploy/minipc root@192.168.1.167:/root/
+```
+
+1. Run the bootstrap again, **without recreating the guest**: the three commands at
+   the start of [step 7](#7-nightly-offsite-backup-google-drive).
+2. Run the backup in the guest:
+
+```bash
+# In the guest
+systemctl start life-ledger-backup.service
+journalctl -u life-ledger-backup -n 30       # "backup ok: daily/<date>.db.age"
+```
+
+3. Restore that snapshot to a temporary file, with the block "A snapshot restores" of
+   [7e](#7e-enable-and-test). It must print `ok`.
+
+**Stop here if any of this fails.** Do not go on to step 3 with a backup that is not
+encrypted or that you could not open.
+
+### Step 3. Set up the provider and the app
+
+1. In the [Enable Banking control panel](https://enablebanking.com/cp/applications),
+   edit the application and add this return address to its allowed redirect URLs,
+   exactly as written:
+
+   ```text
+   https://ledger.carnero.net/settings/bank/callback
+   ```
+
+2. In the same application, link every bank account that you want in the app. With
+   the free application, the accounts that are not linked there are never returned.
+3. Save the application's private key (the `<application id>.pem` file from when it
+   was registered) in the password manager, and install it on the box:
+
+```pwsh
+# On the dev machine
+scp "<application id>.pem" root@192.168.1.167:/root/bank-key.pem
+ssh root@192.168.1.167 "pct push 101 /root/bank-key.pem /etc/life-ledger/bank-key.pem --perms 0600 && shred -u /root/bank-key.pem"
+```
+
+4. In the guest, add the two settings to `/etc/life-ledger/app.env`. The path of the
+   key is already in the unit. The address has no final slash:
+
+```ini
+LIFELEDGER_BANK_APP_ID=<application id>
+LIFELEDGER_PUBLIC_URL=https://ledger.carnero.net
+```
+
+5. Restart the app and check it:
+
+```bash
+# In the guest
+systemctl restart life-ledger.service
+systemctl is-active life-ledger.service         # active
+curl -fsS http://127.0.0.1:8080/health          # ok
+journalctl -u life-ledger -n 20                 # says nothing about bank features being off
+```
+
+Delete the `.pem` file from the dev machine when the password manager has it.
+
+### Step 4. Connect the banks
+
+In the app, open **Settings** (the icon in the header) and connect each bank, signing
+in at the bank. Then give each Bank account its name and, if you use one for it in
+Expenses, its Account tag.
 
 ## Post-merge checklist (#109)
 

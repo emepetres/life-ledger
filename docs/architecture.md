@@ -177,7 +177,7 @@ flowchart LR
         unit["life-ledger.service<br/>static binary :8080"]
         db[("expenses.db<br/>SQLite on local ext4")]
         cfd["cloudflared.service<br/>outbound tunnel"]
-        backup["life-ledger-backup.timer<br/>03:00 Europe/Madrid<br/>VACUUM INTO → gate → rclone"]
+        backup["life-ledger-backup.timer<br/>03:00 Europe/Madrid<br/>VACUUM INTO → gate → age → rclone"]
     end
 
     edge["Cloudflare edge<br/>TLS, ledger.carnero.net"]
@@ -195,7 +195,7 @@ flowchart LR
     cfd -->|"outbound tunnel"| edge
     edge --> browser
     backup -->|"read snapshot"| db
-    backup -->|"upload (rclone, drive.file)"| drive
+    backup -->|"upload encrypted (rclone, drive.file)"| drive
     backup -->|"start / ok / fail ping"| hc
 ```
 
@@ -212,14 +212,19 @@ flowchart LR
   forwards to `127.0.0.1:8080`. The guest's firewall allows DNS, the gateway and
   the internet outbound, and drops the rest of the LAN.
 - **Nightly backup** (`life-ledger-backup`, ADR-0014): a snapshot with
-  `VACUUM INTO`, gated on `integrity_check` and the migration version, uploaded to
-  Google Drive as `daily/YYYY-MM-DD.db` (plus `monthly/YYYY-MM.db` on the 1st).
+  `VACUUM INTO`, gated on `integrity_check` and the migration version, encrypted
+  with `age` and uploaded to Google Drive as `daily/YYYY-MM-DD.db.age` (plus
+  `monthly/YYYY-MM.db.age` on the 1st). The box has only the public key
+  (`AGE_RECIPIENT` in `backup.env`); without it the run fails and uploads nothing.
   Dailies older than 7 days are pruned; month-ends are kept. healthchecks.io
-  emails on a missed night or a gate failure. Recovery is operator-driven via the
+  emails on a missed night or a failed run. Recovery is operator-driven via the
   **[restore runbook](deployment/restore-runbook.md)**.
 - **Secrets**: `LIFELEDGER_PASSWORD_HASH` and `LIFELEDGER_SESSION_KEY` live in
   `/etc/life-ledger/app.env` (root-only); the tunnel token and the backup keys have
-  their own files so the app process never sees them. The password manager is
+  their own files so the app process never sees them. The bank provider's private
+  key is `/etc/life-ledger/bank-key.pem` (root-only), handed to the app as a systemd
+  credential at `LIFELEDGER_BANK_KEY_PATH`; without the file the unit still starts,
+  and the app gets a text that is not a key. The password manager is
   canonical. Setup: [mini-PC runbook](deployment/mini-pc/README.md).
 
 ## Configuration surface
