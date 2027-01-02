@@ -77,6 +77,8 @@ type Server struct {
 	// backs the login/logout routes. Nil leaves the app unguarded, which only the
 	// non-auth handler tests do — production always wires a guard (see cmd).
 	guard *auth.Guard
+	// prototype turns on the looks of #200; only cmd/prototype-unusual-day sets it.
+	prototype bool
 }
 
 // Option customises a Server at construction time.
@@ -105,7 +107,7 @@ func New(store Store, opts ...Option) (http.Handler, error) {
 		return nil, fmt.Errorf("mounting static assets: %w", err)
 	}
 
-	tmpl, err := template.New("").Funcs(template.FuncMap{"asset": assetURL(staticFS)}).
+	tmpl, err := template.New("").Funcs(template.FuncMap{"asset": assetURL(staticFS), "protoDay": newProtoDay}).
 		ParseFS(web.Templates, "templates/*.html")
 	if err != nil {
 		return nil, fmt.Errorf("parsing templates: %w", err)
@@ -415,6 +417,10 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 	v.Autofocus = v.Raw != "" || v.Intent.IsEdit() || v.Intent.AddsPayback()
 	v.FocusIfFresh = !v.Autofocus && v.Page == 1
 	v.Preview = buildPreview(v.Raw, v.Intent, expense.Submit(v.Intent, v.Raw, now), false, v.CancelPath)
+	if s.prototype && !v.Shared {
+		v.Proto = buildProto(r, v.Groups, now)
+		v.FocusIfFresh = false // the box would swallow the switcher's arrow keys
+	}
 	s.render(w, status, v)
 }
 

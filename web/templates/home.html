@@ -184,6 +184,7 @@
         </section>
       </div>
     </div>
+    {{ if .Proto }}{{ template "proto-switcher" .Proto }}{{ end }}
   </body>
 </html>
 {{ define "pager" }} {{ if .Range }}
@@ -203,9 +204,11 @@
 </div>
 {{ else }} {{ range .Groups }}
 <div class="daygroup">
+  {{ if $.Proto }}{{ template "proto-dayhead" (protoDay $.Proto.Variant .) }}{{ else }}
   <div class="dayhead">
     <span class="dh-label">{{ if .Rel }}<b>{{ .Rel }}</b>{{ end }}{{ .Label }}</span><span class="tot" title="Spent this day">{{ .Total }}</span>
   </div>
+  {{ end }}
   {{ range .Rows }}
   {{ if .IsForgiveness }}
   <div class="row forgiveness">

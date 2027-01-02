@@ -1,0 +1,81 @@
+{{/* PROTOTYPE, throwaway (#200): the looks of the day header, and the switcher. */}}
+{{ define "proto-label" }}<span class="dh-label">{{ if .Rel }}<b>{{ .Rel }}</b>{{ end }}{{ .Label }}</span>{{ end }}
+
+{{ define "proto-dayhead" }}
+{{ if and (eq .Variant "a") .Unusual }}
+<div class="dayhead pa-high">
+  {{ template "proto-label" . }}<span class="p-right"><span class="pa-word">High</span><span class="tot" title="Spent this day">{{ .Total }}</span></span>
+</div>
+{{ else if and (eq .Variant "b") .Unusual }}
+<div class="dayhead">
+  {{ template "proto-label" . }}<span class="p-right"><svg class="pb-icon" role="img" aria-label="Unusually high: {{ .Times }} times the average day" viewBox="0 0 24 24"><title>Unusually high: {{ .Times }}× the average day ({{ .Average }})</title><circle cx="12" cy="12" r="12" fill="currentColor"/><path d="M12 18V6.5M7 11.5l5-5 5 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tot" title="Spent this day">{{ .Total }}</span></span>
+</div>
+{{ else if and (eq .Variant "c") .Unusual }}
+<div class="dayhead">
+  {{ template "proto-label" . }}<span class="p-right"><span class="pc-note" title="An average day here is {{ .Average }}">{{ .Times }}× the average</span><span class="tot" title="Spent this day">{{ .Total }}</span></span>
+</div>
+{{ else if eq .Variant "d" }}
+<div class="dayhead pd">
+  {{ template "proto-label" . }}<span class="tot" title="Spent this day">{{ .Total }}</span>
+  <span class="pd-bar" aria-hidden="true" style="width: {{ .BarPct }}%"></span>
+</div>
+{{ else }}
+<div class="dayhead">
+  {{ template "proto-label" . }}<span class="tot" title="Spent this day">{{ .Total }}</span>
+</div>
+{{ end }}
+{{ end }}
+
+{{ define "proto-switcher" }}
+<style>
+  .p-right { display: inline-flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+
+  /* A: opaque highlighter yellow; the only hue here with no meaning yet. */
+  .dayhead.pa-high { background: #fde68a; border-bottom-color: #e5c04a; color: #4a4330; }
+  .pa-word { font-weight: 700; color: var(--ink); font-size: 13px; }
+
+  /* B: neutral ink, so that it is not mistaken for an error or a balance. */
+  .pb-icon { width: 16px; height: 16px; color: var(--ink); align-self: center; }
+
+  /* C: plain muted words, no new colour. */
+  .pc-note { font-size: 13px; color: var(--muted); }
+
+  /* D: the bar lies on the header's bottom line and takes no room. */
+  .dayhead.pd { padding-bottom: 9px; }
+  .pd-bar { position: absolute; left: 0; bottom: -1px; height: 4px; min-width: 0; background: #64748b; border-radius: 0 2px 2px 0; }
+
+  .proto { position: fixed; z-index: 50; left: 50%; bottom: 12px; transform: translateX(-50%);
+    width: max-content; max-width: calc(100vw - 16px); background: #111; color: #fff;
+    border-radius: 16px; padding: 6px 8px; font-size: 13px; text-align: center; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+  .proto div { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .proto a { color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 10px; background: #333; }
+  .proto a.on { background: #fff; color: #111; }
+  .proto .name { min-width: 170px; font-weight: 700; }
+  .proto .status { color: #bbb; padding-top: 4px; }
+  body { padding-bottom: 110px; }
+</style>
+<nav class="proto" aria-label="Prototype switcher">
+  <div><a id="p-prev" href="/?variant={{ .Prev }}&data={{ .Data }}" aria-label="Previous look">←</a><span class="name">{{ .Name }}</span><a id="p-next" href="/?variant={{ .Next }}&data={{ .Data }}" aria-label="Next look">→</a></div>
+  <div style="margin-top: 6px"><a {{ if ne .Data "norent" }}class="on"{{ end }} href="/?variant={{ .Variant }}&data=rent">With rent</a><a {{ if eq .Data "norent" }}class="on"{{ end }} href="/?variant={{ .Variant }}&data=norent">Without rent</a></div>
+  <div class="status">{{ .Status }}</div>
+</nav>
+<script>
+  (function () {
+    // Keep the scroll between looks, so the same rows are compared.
+    var y = sessionStorage.getItem("proto-y");
+    if (y) { sessionStorage.removeItem("proto-y"); scrollTo(0, +y); }
+    document.querySelectorAll(".proto a").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        sessionStorage.setItem("proto-y", scrollY);
+        location.replace(a.href);
+      });
+    });
+    addEventListener("keydown", function (e) {
+      if (e.target.closest("input, textarea, [contenteditable]")) return;
+      if (e.key === "ArrowLeft") document.getElementById("p-prev").click();
+      if (e.key === "ArrowRight") document.getElementById("p-next").click();
+    });
+  })();
+</script>
+{{ end }}

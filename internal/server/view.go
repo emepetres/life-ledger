@@ -79,6 +79,8 @@ type homeView struct {
 	// Today is today's date as the Forgive form's date input wants it
 	// ("2026-07-21"): its default and its upper bound.
 	Today string
+	// Proto is the switcher of the #200 prototype; nil in the real app.
+	Proto *protoView
 }
 
 // balanceView is the Shared balance as shown: one sentence, and whether the two
@@ -238,6 +240,13 @@ type dayGroup struct {
 	Rel string
 	// Total is the summed amount for the day, formatted "€X.XX".
 	Total string
+	// PROTOTYPE (#200): what the looks of an unusual day need. See prototype_unusual.go.
+	date    time.Time
+	cents   int
+	Unusual bool
+	Times   string  // "9.5", how many times the average
+	Average string  // "€83.09"
+	BarPct  float64 // share of the biggest visible day, 0 to 100
 	// Rows are the day's expenses, most-recently-added first.
 	Rows []rowView
 }
@@ -476,7 +485,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 	var curTotal int
 	for _, it := range feed {
 		if len(groups) == 0 || !it.date.Equal(curDay) {
-			groups = append(groups, dayGroup{Label: dayLabel(it.date, now), Rel: relativeDay(it.date, now)})
+			groups = append(groups, dayGroup{Label: dayLabel(it.date, now), Rel: relativeDay(it.date, now), date: it.date})
 			curDay = it.date
 			curTotal = 0
 		}
@@ -487,6 +496,7 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 		// cost below zero (ADR-0009 is ungated), which must render as a signed
 		// green credit rather than a malformed euro string.
 		g.Total = formatNet(curTotal)
+		g.cents = curTotal
 	}
 	return groups
 }
