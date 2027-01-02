@@ -20,7 +20,7 @@ const settingsLink = `href="/settings" aria-label="Settings"`
 // newBankServer is newTwoUserServer with the bank features on, over the fake.
 func newBankServer(t *testing.T, f *fakeProvider) *httptest.Server {
 	t.Helper()
-	ts, _ := newTwoUserServerAt(t, testToday, server.WithBankProvider(f.client(t)))
+	ts, _ := newTwoUserServerAt(t, testToday, server.WithBankProvider(f.client(t), testPublicURL))
 	return ts
 }
 

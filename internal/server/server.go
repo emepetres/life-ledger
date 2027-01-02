@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/emepetres/life-ledger/internal/auth"
+	"github.com/emepetres/life-ledger/internal/bank"
 	"github.com/emepetres/life-ledger/internal/expense"
 	"github.com/emepetres/life-ledger/internal/store"
 	"github.com/emepetres/life-ledger/web"
@@ -63,6 +64,11 @@ type Store interface {
 	ListForgivenesses(ctx context.Context) ([]expense.Forgiveness, error)
 	CreateForgiveness(ctx context.Context, f *expense.Forgiveness) error
 	DeleteForgiveness(ctx context.Context, id int64) error
+	// Bank connections, with their Bank accounts (ADR-0017). Saving one that exists
+	// renews it.
+	SaveBankConnection(ctx context.Context, c bank.Connection, accounts []bank.Account) error
+	ListBankConnections(ctx context.Context) ([]bank.Connection, error)
+	ListBankAccounts(ctx context.Context) ([]bank.Account, error)
 }
 
 // Server holds the wired dependencies shared by all handlers.
@@ -79,6 +85,10 @@ type Server struct {
 	guard *auth.Guard
 	// banks is the provider of the bank features, nil when they are off (ADR-0017).
 	banks BankProvider
+	// bankReturnURL is where a bank sends Javi back.
+	bankReturnURL string
+	// signIns are the ones started at a bank and not finished yet.
+	signIns signIns
 }
 
 // Option customises a Server at construction time.
@@ -191,8 +201,12 @@ func (s *Server) routes(staticFS fs.FS) []route {
 		// It is the only page Carla sees.
 		{"GET /shared", http.HandlerFunc(s.handleShared)},
 
-		// Settings, only for Javi: the banks that can be connected (ADR-0017).
-		{"GET /settings", http.HandlerFunc(s.handleSettings)},
+		// Settings, only for Javi: his Bank connections and the banks that can be
+		// connected (ADR-0017). Connecting, which also renews, sends him to the bank, and
+		// the bank sends him back to the callback.
+		{"GET " + settingsPath, http.HandlerFunc(s.handleSettings)},
+		{"POST /settings/bank/connect", http.HandlerFunc(s.handleConnectBank)},
+		{"GET " + bankReturnPath, http.HandlerFunc(s.handleBankReturn)},
 
 		// Home page (the ordinary tab). Only "/" itself, so unknown paths 404.
 		{"GET /{$}", http.HandlerFunc(s.handleHome)},
@@ -260,7 +274,9 @@ const (
 	ordinaryPath = "/"
 	sharedPath   = "/shared"
 	settingsPath = "/settings"
-	tabShared    = "shared"
+	// bankReturnPath is registered at the provider: changing it breaks connecting.
+	bankReturnPath = "/settings/bank/callback"
+	tabShared      = "shared"
 )
 
 // homePath is where a user lands: Javi on his ledger, Carla — who has no other —

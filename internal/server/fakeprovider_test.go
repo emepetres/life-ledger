@@ -39,8 +39,120 @@ type fakeProvider struct {
 	*httptest.Server
 	// banks is what it lists, by country.
 	banks map[string][]string
+	// validity is the longest permission of each bank, in seconds; 180 days if it is
+	// not here.
+	validity map[string]int64
 	// fail, when set, answers every request in place of the normal one.
 	fail http.HandlerFunc
+
+	mu sync.Mutex
+	// auths are the sign-ins it was asked to start.
+	auths []fakeAuth
+	// codes are the ones it accepts, once each, with the accounts they give.
+	codes map[string][]fakeAccount
+	// sessions counts the codes exchanged, to name each session.
+	sessions int
+}
+
+// fakeAuth is the request to start a sign-in, as the provider documents it.
+type fakeAuth struct {
+	Access struct {
+		ValidUntil time.Time `json:"valid_until"`
+	} `json:"access"`
+	ASPSP struct {
+		Name    string `json:"name"`
+		Country string `json:"country"`
+	} `json:"aspsp"`
+	State       string `json:"state"`
+	RedirectURL string `json:"redirect_url"`
+	PSUType     string `json:"psu_type"`
+}
+
+// fakeAccount is a Bank account that the fake gives after signing in.
+type fakeAccount struct {
+	hash, iban, holder, currency string
+}
+
+// fakeDefaultValidity is 180 days.
+const fakeDefaultValidity = 180 * 24 * 60 * 60
+
+func (f *fakeProvider) validityOf(bank string) int64 {
+	if v, ok := f.validity[bank]; ok {
+		return v
+	}
+	return fakeDefaultValidity
+}
+
+// startAuth answers POST /auth with the address of the bank's sign-in page.
+func (f *fakeProvider) startAuth(w http.ResponseWriter, r *http.Request) {
+	var a fakeAuth
+	if err := json.NewDecoder(r.Body).Decode(&a); err != nil || a.State == "" || a.PSUType != "personal" {
+		fakeError(w, http.StatusUnprocessableEntity, "WRONG_REQUEST_PARAMETERS")
+		return
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.auths = append(f.auths, a)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"url": f.URL + "/signin", "authorization_id": "an-id"})
+}
+
+// lastAuth is the last sign-in it was asked to start.
+func (f *fakeProvider) lastAuth(t *testing.T) fakeAuth {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.auths) == 0 {
+		t.Fatal("the provider was not asked to start a sign-in")
+	}
+	return f.auths[len(f.auths)-1]
+}
+
+// allow makes the fake accept code once, and give accounts for it.
+func (f *fakeProvider) allow(code string, accounts ...fakeAccount) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.codes == nil {
+		f.codes = map[string][]fakeAccount{}
+	}
+	f.codes[code] = accounts
+}
+
+// authorize answers POST /sessions: it exchanges a code for a session.
+func (f *fakeProvider) authorize(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Code string }
+	_ = json.NewDecoder(r.Body).Decode(&in)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	accounts, ok := f.codes[in.Code]
+	if !ok {
+		fakeError(w, http.StatusUnprocessableEntity, "WRONG_AUTHORIZATION_CODE")
+		return
+	}
+	delete(f.codes, in.Code)
+	f.sessions++
+	list := []map[string]any{}
+	for _, a := range accounts {
+		acc := map[string]any{
+			"uid": fmt.Sprintf("uid-%d-%s", f.sessions, a.hash), "identification_hash": a.hash,
+			"name": a.holder, "currency": a.currency, "cash_account_type": "CACC",
+		}
+		if a.iban != "" {
+			acc["account_id"] = map[string]string{"iban": a.iban}
+		}
+		list = append(list, acc)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"session_id": fmt.Sprintf("session-%d", f.sessions),
+		"accounts":   list,
+		"access":     map[string]any{"valid_until": f.auths[len(f.auths)-1].Access.ValidUntil},
+	})
+}
+
+func fakeError(w http.ResponseWriter, status int, code string) {
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": code})
 }
 
 func newFakeProvider(t *testing.T) *fakeProvider {
@@ -48,6 +160,8 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 	f := &fakeProvider{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /aspsps", f.listBanks)
+	mux.HandleFunc("POST /auth", f.startAuth)
+	mux.HandleFunc("POST /sessions", f.authorize)
 	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := checkToken(r); err != nil {
 			t.Errorf("%s %s: %v", r.Method, r.URL.Path, err)
@@ -81,13 +195,14 @@ func (f *fakeProvider) client(t *testing.T) *enablebanking.Client {
 
 func (f *fakeProvider) listBanks(w http.ResponseWriter, r *http.Request) {
 	type aspsp struct {
-		Name    string `json:"name"`
-		Country string `json:"country"`
+		Name     string `json:"name"`
+		Country  string `json:"country"`
+		Validity int64  `json:"maximum_consent_validity"`
 	}
 	list := []aspsp{}
 	country := r.URL.Query().Get("country")
 	for _, name := range f.banks[country] {
-		list = append(list, aspsp{name, country})
+		list = append(list, aspsp{name, country, f.validityOf(name)})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"aspsps": list})
