@@ -204,7 +204,7 @@
 {{ else }} {{ range .Groups }}
 <div class="daygroup">
   <div class="dayhead">
-    <span class="dh-label">{{ if .Rel }}<b>{{ .Rel }}</b>{{ end }}{{ .Label }}</span><span class="tot" title="Spent this day">{{ .Total }}</span>
+    <span class="dh-label">{{ if .Rel }}<b>{{ .Rel }}</b>{{ end }}{{ .Label }}</span>{{ if .Unusual }}<span class="unusual" title="A typical day here is {{ .Typical }}">{{ .Unusual }}</span>{{ end }}<span class="tot" title="Spent this day">{{ .Total }}</span>
   </div>
   {{ range .Rows }}
   {{ if .IsForgiveness }}

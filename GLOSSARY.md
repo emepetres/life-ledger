@@ -26,6 +26,10 @@ _Avoid_: Price, cost, total
 An Expense's Amount minus its Paybacks; negative when over-repaid. Never stored.
 _Avoid_: Balance, remainder, owed
 
+**Typical day** (derived):
+The median total of the days listed on a page of the home page, counting only days with a total above zero, today or earlier. A day that spent more than 3 times as much is unusual. Never stored.
+_Avoid_: Average day, normal day, limit
+
 **Account** (tag):
 An optional free-text label naming which account or card a record was paid from (personal, work, common, home); "personal" when blank. Only a label.
 _Avoid_: Wallet, source, card

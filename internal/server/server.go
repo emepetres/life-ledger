@@ -372,6 +372,9 @@ func (s *Server) loadPage(ctx context.Context, v *homeView, viewer expense.Payer
 		return err
 	}
 	v.Groups = groupByDay(expenses, incomes, forgivenesses, viewer, now)
+	if !v.Shared {
+		markUnusualDays(v.Groups, now)
+	}
 	v.Pager = buildPager(tabPath(v.Shared), v.Page, last, now)
 	return nil
 }

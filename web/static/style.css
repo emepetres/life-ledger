@@ -192,6 +192,8 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
   font-size: 14px; color: var(--muted);
 }
 .dayhead .dh-label b { color: var(--ink); margin-right: 8px; }
+/* Muted on purpose: the words mark the day, not a colour. */
+.dayhead .unusual { margin-left: auto; padding: 0 8px; font-size: 13px; white-space: nowrap; }
 .dayhead .tot { font-family: var(--mono); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 .row {

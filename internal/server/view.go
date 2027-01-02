@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -238,6 +239,14 @@ type dayGroup struct {
 	Rel string
 	// Total is the summed amount for the day, formatted "€X.XX".
 	Total string
+	// date and cents are the day and its total as markUnusualDays needs them.
+	date  time.Time
+	cents int
+	// Unusual is the note on a day that spent far more than the Typical day, e.g.
+	// "9.3× typical"; empty on every other day.
+	Unusual string
+	// Typical is the Typical day's total, "€X.XX", set along with Unusual.
+	Typical string
 	// Rows are the day's expenses, most-recently-added first.
 	Rows []rowView
 }
@@ -473,22 +482,50 @@ func groupByDay(expenses []expense.Expense, incomes []expense.Income, forgivenes
 
 	var groups []dayGroup
 	var curDay time.Time
-	var curTotal int
 	for _, it := range feed {
 		if len(groups) == 0 || !it.date.Equal(curDay) {
-			groups = append(groups, dayGroup{Label: dayLabel(it.date, now), Rel: relativeDay(it.date, now)})
+			groups = append(groups, dayGroup{Label: dayLabel(it.date, now), Rel: relativeDay(it.date, now), date: it.date})
 			curDay = it.date
-			curTotal = 0
 		}
 		g := &groups[len(groups)-1]
 		g.Rows = append(g.Rows, it.row)
-		curTotal += it.cost
+		g.cents += it.cost
 		// formatNet, not formatEuro: an over-repaid expense can net a whole day's
 		// cost below zero (ADR-0009 is ungated), which must render as a signed
 		// green credit rather than a malformed euro string.
-		g.Total = formatNet(curTotal)
+		g.Total = formatNet(g.cents)
 	}
 	return groups
+}
+
+// unusualTimes is how many times the Typical day a day must exceed to be marked.
+const unusualTimes = 3
+
+// markUnusualDays notes the days that spent more than unusualTimes the Typical
+// day: the median total of the listed days that cost something, today or earlier.
+// A median, unlike an average, is not raised by the rent.
+func markUnusualDays(groups []dayGroup, now time.Time) {
+	today := expense.CalendarDay(now)
+	var totals []int
+	for _, g := range groups {
+		if g.cents > 0 && !g.date.After(today) {
+			totals = append(totals, g.cents)
+		}
+	}
+	if len(totals) == 0 {
+		return
+	}
+	sort.Ints(totals)
+	n := len(totals)
+	// Both are the middle day when the count is odd.
+	typical := float64(totals[(n-1)/2]+totals[n/2]) / 2
+	for i := range groups {
+		g := &groups[i]
+		if float64(g.cents) > unusualTimes*typical {
+			g.Unusual = fmt.Sprintf("%.1f× typical", float64(g.cents)/typical)
+			g.Typical = formatEuro(int(math.Round(typical)))
+		}
+	}
 }
 
 // settlementDirection words a settlement by who pays whom: "Javi → Carla".
