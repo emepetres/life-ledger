@@ -9,10 +9,12 @@ import (
 	"github.com/emepetres/life-ledger/internal/bank"
 )
 
-// StartBankDownload notes that a download of a Bank account starts. Until it is saved
-// or fails, the account reads as interrupted.
-func (s *Store) StartBankDownload(ctx context.Context, accountID int64) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE bank_account SET download_error = ? WHERE id = ?`, bank.DownloadInterrupted, accountID)
+// StartBankDownload notes, before asking the bank, that a Bank account is read at at, and
+// that it is the read number reads of that day. Until the download is saved or fails, the
+// account reads as interrupted.
+func (s *Store) StartBankDownload(ctx context.Context, accountID int64, at time.Time, reads int) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE bank_account SET download_error = ?, read_at = ?, reads = ? WHERE id = ?`,
+		bank.DownloadInterrupted, at.UTC().Format(tsLayout), reads, accountID)
 	if err != nil {
 		return fmt.Errorf("starting a bank download: %w", err)
 	}

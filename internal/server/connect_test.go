@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -44,7 +45,12 @@ func newBankFixture(t *testing.T) *bankFixture {
 	f := newFakeProvider(t)
 	f.banks = map[string][]string{"ES": {"Made-up Savings", "Invented Bank"}}
 	clk := &editClock{t: testToday.Add(10 * time.Hour)}
-	b := &bankFixture{st: openTempStore(t), f: f, clk: clk}
+	st, err := store.Open(filepath.Join(t.TempDir(), "expenses.db"), store.WithClock(func() time.Time { return clk.now().UTC() }))
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	b := &bankFixture{st: st, f: f, clk: clk}
 	b.restart(t)
 	return b
 }

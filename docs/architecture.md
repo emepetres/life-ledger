@@ -17,7 +17,8 @@ assets, and DB migrations are all `go:embed`'d, so there are no sidecar files.
 
 ```
 cmd/life-ledger/     Entrypoint: reads config from the environment, wires the
-                     store + auth guard + server, starts net/http with timeouts.
+                     store + auth guard + server, starts net/http with timeouts
+                     and, if the banks are configured, the daily downloads.
                      On SIGTERM it lets the requests in progress finish, cuts
                      the downloads and closes the store, in that order.
                      Embeds tzdata (import _ "time/tzdata") so "today" is correct
@@ -56,7 +57,14 @@ internal/download/   The Downloader: brings the Bank transactions of each Bank
                      and leaves the covered day before the gap. `Stop` cuts what
                      is running, which stores nothing; `Wait` is for the tests.
                      What is running is only in memory; the store has a download
-                     as interrupted from its start until it ends. (ADR-0017)
+                     as interrupted from its start until it ends. daily.go has
+                     the schedule: `Run` looks each minute for the accounts
+                     without a correct download since 06:00 in Madrid, whatever
+                     the machine's zone, and `RunDue` does one such pass. One
+                     that failed is tried again after 2 hours, twice at most.
+                     Reads are counted in the store before they are done, so
+                     restarts do not pass the 4 a day that many banks allow. An
+                     ended Bank connection is not read. (ADR-0017)
 internal/store/      Persistence. A repository over one SQLite file via the
                      pure-Go modernc.org/sqlite driver; owns the self-creating
                      startup path and embedded goose migrations, and sets the
@@ -67,7 +75,9 @@ internal/store/      Persistence. A repository over one SQLite file via the
                      `bank_connection`, `bank_account` and `bank_transaction`.
                      A Bank connection is saved with its accounts in one
                      database transaction, and saving it again renews it. So is
-                     a download, with its account's days (bankdownload.go);
+                     a download, with its account's days (bankdownload.go).
+                     Each Bank connection is read with since when its bank has
+                     no correct download;
                      a thin per-table repository of per-record CRUD and two
                      sets of lists: List / ListIncomes / ListForgivenesses
                      read every record, for the Shared balance; their *Window

@@ -65,7 +65,7 @@ func TestBankConnectionRoundTrip(t *testing.T) {
 	if err != nil || len(conns) != 1 {
 		t.Fatalf("ListBankConnections = %+v, %v", conns, err)
 	}
-	want := bank.Connection{ID: conns[0].ID, Bank: "Made-up Bank", Country: "ES", SessionID: "session-1", ValidUntil: bankValidUntil, State: bank.Active}
+	want := bank.Connection{ID: conns[0].ID, Bank: "Made-up Bank", Country: "ES", SessionID: "session-1", ValidUntil: bankValidUntil, State: bank.Active, NotDownloadedSince: conns[0].NotDownloadedSince}
 	if conns[0] != want {
 		t.Errorf("connection = %+v, want %+v", conns[0], want)
 	}
@@ -249,7 +249,7 @@ func TestABankDownloadIsStoredWholeOrNotAtAll(t *testing.T) {
 	good := bank.Transaction{BookingDate: day, Amount: 1, Currency: "EUR", Direction: bank.Debit, Raw: "{}"}
 	bad := good
 	bad.Direction = "sideways"
-	if err := s.StartBankDownload(ctx, id); err != nil {
+	if err := s.StartBankDownload(ctx, id, day, 1); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.SaveBankDownload(ctx, BankDownload{AccountID: id, At: day, CoveredUntil: day, Transactions: []bank.Transaction{good, bad}}); err == nil {

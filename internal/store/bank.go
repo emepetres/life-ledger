@@ -63,7 +63,9 @@ func (s *Store) SaveBankConnection(ctx context.Context, c bank.Connection, accou
 // ListBankConnections returns every Bank connection, by bank.
 func (s *Store) ListBankConnections(ctx context.Context) ([]bank.Connection, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, bank, country, session_id, valid_until, state, last_error
+		`SELECT id, bank, country, session_id, valid_until, state, last_error,
+		        (SELECT min(coalesce(a.downloaded_at, a.created_at)) FROM bank_account a
+		         WHERE a.connection_id = bank_connection.id AND a.connected = 1 AND a.uid IS NOT NULL)
 		 FROM bank_connection ORDER BY bank COLLATE NOCASE, country, id`)
 	if err != nil {
 		return nil, fmt.Errorf("listing bank connections: %w", err)
@@ -73,15 +75,20 @@ func (s *Store) ListBankConnections(ctx context.Context) ([]bank.Connection, err
 	var out []bank.Connection
 	for rows.Next() {
 		var (
-			c         bank.Connection
-			until     string
-			lastError sql.NullString
+			c                bank.Connection
+			until            string
+			lastError, since sql.NullString
 		)
-		if err := rows.Scan(&c.ID, &c.Bank, &c.Country, &c.SessionID, &until, &c.State, &lastError); err != nil {
+		if err := rows.Scan(&c.ID, &c.Bank, &c.Country, &c.SessionID, &until, &c.State, &lastError, &since); err != nil {
 			return nil, fmt.Errorf("listing bank connections: %w", err)
 		}
 		if c.ValidUntil, err = time.Parse(tsLayout, until); err != nil {
 			return nil, fmt.Errorf("parsing valid_until: %w", err)
+		}
+		if since.Valid {
+			if c.NotDownloadedSince, err = time.Parse(tsLayout, since.String); err != nil {
+				return nil, fmt.Errorf("parsing the last download of a bank: %w", err)
+			}
 		}
 		c.LastError = lastError.String
 		out = append(out, c)
@@ -97,7 +104,7 @@ func (s *Store) ListBankConnections(ctx context.Context) ([]bank.Connection, err
 func (s *Store) ListBankAccounts(ctx context.Context) ([]bank.Account, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT a.id, a.connection_id, c.bank, a.identification_hash, a.uid, a.iban, a.currency,
-		        a.name, a.tag, a.covered_until, a.downloaded_at, a.download_error, a.connected
+		        a.name, a.tag, a.covered_until, a.downloaded_at, a.download_error, a.read_at, a.reads, a.connected
 		 FROM bank_account a JOIN bank_connection c ON c.id = a.connection_id ORDER BY a.id`)
 	if err != nil {
 		return nil, fmt.Errorf("listing bank accounts: %w", err)
@@ -107,11 +114,11 @@ func (s *Store) ListBankAccounts(ctx context.Context) ([]bank.Account, error) {
 	var out []bank.Account
 	for rows.Next() {
 		var (
-			a                                                          bank.Account
-			uid, iban, name, tag, covered, downloadedAt, downloadError sql.NullString
+			a                                                                  bank.Account
+			uid, iban, name, tag, covered, downloadedAt, downloadError, readAt sql.NullString
 		)
 		if err := rows.Scan(&a.ID, &a.ConnectionID, &a.Bank, &a.IdentificationHash, &uid, &iban, &a.Currency,
-			&name, &tag, &covered, &downloadedAt, &downloadError, &a.Connected); err != nil {
+			&name, &tag, &covered, &downloadedAt, &downloadError, &readAt, &a.Reads, &a.Connected); err != nil {
 			return nil, fmt.Errorf("listing bank accounts: %w", err)
 		}
 		a.UID, a.IBAN, a.Name, a.Tag = uid.String, iban.String, name.String, tag.String
@@ -124,6 +131,11 @@ func (s *Store) ListBankAccounts(ctx context.Context) ([]bank.Account, error) {
 		if downloadedAt.Valid {
 			if a.DownloadedAt, err = time.Parse(tsLayout, downloadedAt.String); err != nil {
 				return nil, fmt.Errorf("parsing downloaded_at: %w", err)
+			}
+		}
+		if readAt.Valid {
+			if a.ReadAt, err = time.Parse(tsLayout, readAt.String); err != nil {
+				return nil, fmt.Errorf("parsing read_at: %w", err)
 			}
 		}
 		out = append(out, a)

@@ -10,6 +10,9 @@ import (
 	"sync"
 	"time"
 
+	// Madrid has to be known wherever this runs. See cmd/life-ledger.
+	_ "time/tzdata"
+
 	"github.com/emepetres/life-ledger/internal/bank"
 	"github.com/emepetres/life-ledger/internal/enablebanking"
 	"github.com/emepetres/life-ledger/internal/expense"
@@ -34,8 +37,9 @@ type Provider interface {
 
 // Store is where the downloads are kept.
 type Store interface {
+	ListBankConnections(ctx context.Context) ([]bank.Connection, error)
 	ListBankAccounts(ctx context.Context) ([]bank.Account, error)
-	StartBankDownload(ctx context.Context, accountID int64) error
+	StartBankDownload(ctx context.Context, accountID int64, at time.Time, reads int) error
 	SaveBankDownload(ctx context.Context, d store.BankDownload) (added, doubtful int, err error)
 	FailBankDownload(ctx context.Context, accountID int64, code string) error
 	EndBankConnection(ctx context.Context, accountUID, code string) error
@@ -81,7 +85,7 @@ func (d *Downloader) Start(accountIDs ...int64) {
 			continue
 		}
 		d.running[id] = false
-		go d.run(id)
+		go d.run(d.ctx, id, false)
 	}
 }
 
@@ -105,8 +109,8 @@ func (d *Downloader) Wait() {
 	}
 }
 
-// Stop cuts the downloads that are running, which store nothing, and waits for them to
-// end.
+// Stop ends the schedule, cuts the downloads that are running, which store nothing, and
+// waits for them to end.
 func (d *Downloader) Stop() {
 	// With the lock, so that no Start is halfway.
 	d.mu.Lock()
@@ -115,10 +119,12 @@ func (d *Downloader) Stop() {
 	d.Wait()
 }
 
-// run downloads an account, as many times as it was asked for meanwhile.
-func (d *Downloader) run(id int64) {
+// run downloads an account, and again as many times as Start asked for it meanwhile. If
+// daily, the first time is only if its daily download is due, and ends with ctx.
+func (d *Downloader) run(ctx context.Context, id int64, daily bool) {
 	for {
-		d.download(id)
+		d.download(ctx, id, daily)
+		ctx, daily = d.ctx, false
 		d.mu.Lock()
 		if !d.running[id] || d.ctx.Err() != nil {
 			delete(d.running, id)
@@ -132,20 +138,27 @@ func (d *Downloader) run(id int64) {
 }
 
 // download downloads an account once, and notes and logs how it went. The log names the
-// account by its id in the store, and holds nothing of what the bank gives.
-func (d *Downloader) download(id int64) {
-	ctx, cancel := context.WithTimeout(d.ctx, accountTimeout)
+// account by its id in the store, and holds nothing of what the bank gives. If daily, it
+// does nothing unless the daily download of the account is due.
+func (d *Downloader) download(running context.Context, id int64, daily bool) {
+	ctx, cancel := context.WithTimeout(running, accountTimeout)
 	defer cancel()
 	account, err := d.account(ctx, id)
+	if daily && err == nil && !isDue(account, d.now()) {
+		return
+	}
+	if errors.Is(err, errEnded) {
+		// Its Bank connection says it already, and nothing was tried.
+		log.Printf("Bank account %d is not downloaded: %v", id, err)
+		return
+	}
 	if err == nil {
-		if err = d.store.StartBankDownload(ctx, id); err == nil {
-			err = d.fetch(ctx, account)
-		}
+		err = d.fetch(ctx, account)
 	}
 	if err == nil {
 		return
 	}
-	if d.ctx.Err() != nil {
+	if running.Err() != nil {
 		// It stays noted as interrupted.
 		log.Printf("the download of Bank account %d was cut: the app is stopping", id)
 		return
@@ -158,18 +171,26 @@ func (d *Downloader) download(id int64) {
 		code = pe.Code
 	}
 	// ctx may have run out.
-	if err := d.store.FailBankDownload(d.ctx, id, code); err != nil {
+	if err := d.store.FailBankDownload(running, id, code); err != nil {
 		log.Printf("Bank account %d: %v", id, err)
 	}
 	if pe != nil && pe.SessionEnded() {
-		if err := d.store.EndBankConnection(d.ctx, account.UID, code); err != nil {
+		if err := d.store.EndBankConnection(running, account.UID, code); err != nil {
 			log.Printf("Bank account %d: %v", id, err)
 		}
 	}
 }
 
+// errEnded is why an account is not read until its Bank connection is renewed.
+var errEnded = errors.New("its Bank connection has ended")
+
+// account is the Bank account id, if it can be read now.
 func (d *Downloader) account(ctx context.Context, id int64) (bank.Account, error) {
 	accounts, err := d.store.ListBankAccounts(ctx)
+	if err != nil {
+		return bank.Account{}, err
+	}
+	ended, err := d.ended(ctx)
 	if err != nil {
 		return bank.Account{}, err
 	}
@@ -178,10 +199,26 @@ func (d *Downloader) account(ctx context.Context, id int64) (bank.Account, error
 			if !a.Readable() {
 				return a, errors.New("it is not connected, or the bank does not let it be read")
 			}
+			if ended[a.ConnectionID] {
+				return a, errEnded
+			}
 			return a, nil
 		}
 	}
 	return bank.Account{}, errors.New("there is no such account")
+}
+
+// ended has the Bank connections that no longer work.
+func (d *Downloader) ended(ctx context.Context) (map[int64]bool, error) {
+	connections, err := d.store.ListBankConnections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids := map[int64]bool{}
+	for _, c := range connections {
+		ids[c.ID] = c.HasEnded(d.now())
+	}
+	return ids, nil
 }
 
 // fetch reads what an account lacks and stores it.
@@ -192,11 +229,20 @@ func (d *Downloader) fetch(ctx context.Context, a bank.Account) error {
 		from = day
 	}
 
+	// Each read is noted before it is done, so that one cut by a restart counts too.
+	reads := readsToday(a, now)
+	read := func(s enablebanking.Strategy) ([]bank.Transaction, int, error) {
+		reads++
+		if err := d.store.StartBankDownload(ctx, a.ID, now, reads); err != nil {
+			return nil, 0, err
+		}
+		return d.provider.Transactions(ctx, a.UID, from, s)
+	}
 	complete := true
-	list, undated, err := d.provider.Transactions(ctx, a.UID, from, enablebanking.Exact)
+	list, undated, err := read(enablebanking.Exact)
 	if refusesPeriod(err, a) {
 		complete = false
-		list, undated, err = d.provider.Transactions(ctx, a.UID, from, enablebanking.Longest)
+		list, undated, err = read(enablebanking.Longest)
 	}
 	if err != nil {
 		return err
