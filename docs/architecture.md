@@ -80,7 +80,7 @@ internal/store/      Persistence. A repository over one SQLite file via the
                      database transaction, and saving it again renews it. So is
                      a download, with its account's days (bankdownload.go).
                      Each Bank connection is read with since when its bank has
-                     no correct download;
+                     no correct download. It is
                      a thin per-table repository of per-record CRUD and two
                      sets of lists: List / ListIncomes / ListForgivenesses
                      read every record, for the Shared balance; their *Window

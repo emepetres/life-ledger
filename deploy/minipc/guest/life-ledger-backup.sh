@@ -6,8 +6,9 @@
 #   VACUUM INTO -> integrity gate -> encrypt (age) -> upload daily/ (+ monthly/ on the 1st) -> prune -> ping
 #
 # Only the encrypted file leaves the box, which has the public key and not the
-# private one (ADR-0014). A gate trip or a failed encryption means: no upload, no prune, ping /fail. The dead-man's switch
-# (healthchecks.io) mails the dev on /fail or on a missed night.
+# private one (ADR-0014). A gate trip or a failed encryption means: no upload, no
+# prune, ping /fail. The dead-man's switch (healthchecks.io) mails the dev on
+# /fail or on a missed night.
 #
 # Inputs (from the unit): DB_PATH, BACKUP_REMOTE (e.g. gdrive:life-ledger),
 # HEALTHCHECK_URL and AGE_RECIPIENT (the age public key), both from

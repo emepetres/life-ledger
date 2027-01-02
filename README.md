@@ -96,7 +96,7 @@ Correctness lives at two seams (see the spec): pure-function parser unit tests
 ```
 cmd/life-ledger/     entrypoint (reads config, wires auth, starts the server)
 cmd/hashpw/          helper: bcrypt-hash a password for LIFELEDGER_PASSWORD_HASH
-internal/server/     HTTP handlers: home page, add/edit/delete, login/logout, health
+internal/server/     HTTP handlers: Expenses, Shared and Bank tabs, Settings, add/edit/delete, login/logout, health
 internal/auth/       session cookie, rate limiter, and the protective middleware
 internal/enablebanking/  client for the provider that reads bank accounts
 internal/bank/       Bank records, and which downloaded transactions are new
