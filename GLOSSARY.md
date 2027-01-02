@@ -27,7 +27,7 @@ An Expense's Amount minus its Paybacks; negative when over-repaid. Never stored.
 _Avoid_: Balance, remainder, owed
 
 **Account** (tag):
-An optional free-text label naming which account or card a record was paid from (personal, work, common, home); "personal" when blank. Only a label.
+An optional free-text label naming which account or card a record was paid from (personal, work, common, home); "personal" when blank. Any text is valid. Javi can give a tag to at most one **Bank account**, to say which real account it stands for.
 _Avoid_: Wallet, source, card
 
 ### Shared tab
@@ -59,8 +59,12 @@ _Avoid_: Write-off, debt cancellation, waiver, settlement (that moves real money
 ### Bank
 
 **Bank account**:
-A real account of Javi's at a bank, connected so its movements are downloaded automatically. Not the **Account** tag.
+A real account at a bank that Javi holds, alone or jointly, connected so its movements are downloaded automatically. Only Javi sees it, even when it is joint. Not the **Account** tag.
 _Avoid_: Account (taken by the tag), connection, feed
+
+**Bank connection**:
+The permission to read one bank's Bank accounts, which Javi gives by signing in at the bank. It lasts a limited time, and he **renews** it by signing in again. The Bank accounts and their Bank transactions outlive it.
+_Avoid_: Link, session, consent
 
 **Bank transaction**:
 A movement downloaded from a Bank account, kept exactly as the bank reported it. Neither an Expense nor an Income, and counts in no totals.
