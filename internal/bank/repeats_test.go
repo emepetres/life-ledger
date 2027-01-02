@@ -30,7 +30,7 @@ func TestNewTransactions(t *testing.T) {
 	}{
 		"nothing stored":         {nil, txs{coffee, tx("r2", 2, "bread")}, txs{coffee, tx("r2", 2, "bread")}, 0},
 		"the same again":         {txs{coffee}, txs{coffee}, nil, 0},
-		"a late movement":        {txs{coffee, tx("r3", 3, "rent")}, txs{coffee, tx("r2", 2, "bread"), tx("r3", 3, "rent")}, txs{tx("r2", 2, "bread")}, 0},
+		"a late one":             {txs{coffee, tx("r3", 3, "rent")}, txs{coffee, tx("r2", 2, "bread"), tx("r3", 3, "rent")}, txs{tx("r2", 2, "bread")}, 0},
 		"no reference":           {txs{tx("", 1, "coffee")}, txs{tx("", 1, "coffee")}, nil, 0},
 		"the reference appeared": {txs{tx("", 1, "coffee")}, txs{coffee}, nil, 0},
 		"the reference vanished": {txs{coffee}, txs{tx("", 1, "coffee")}, nil, 0},

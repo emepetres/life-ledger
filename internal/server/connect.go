@@ -47,9 +47,9 @@ const (
 	authorizeTimeout = 10 * time.Second
 )
 
-// consentMargin is how much before the bank's limit a permission ends, so that a small
+// permissionMargin is how much before the bank's limit a permission ends, so that a small
 // difference between the clocks does not take it past the limit.
-const consentMargin = 5 * time.Minute
+const permissionMargin = 5 * time.Minute
 
 // resultParam tells Settings, in its address, how what Javi did there went.
 const resultParam = "result"
@@ -130,7 +130,7 @@ func (s *Server) startSignIn(ctx context.Context, name, country string) (signInU
 	signInURL, err = s.banks.StartAuthorization(ctx, enablebanking.Authorization{
 		Bank:       name,
 		Country:    country,
-		ValidUntil: now.Add(time.Duration(banks[i].MaxConsentSeconds)*time.Second - consentMargin),
+		ValidUntil: now.Add(time.Duration(banks[i].MaxConsentSeconds)*time.Second - permissionMargin),
 		State:      state,
 		ReturnURL:  s.bankReturnURL,
 	})

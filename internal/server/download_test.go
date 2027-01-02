@@ -242,7 +242,7 @@ func TestAnAccountAlreadyCoveredAsksFromAWeekBeforeItsCoveredDay(t *testing.T) {
 	b.wantCovered(t, everyday, "2026-07-21")
 	b.f.takeReads()
 
-	// It has had no movements since January.
+	// It has had no Bank transactions since January.
 	b.clk.t = b.clk.t.AddDate(0, 0, 30)
 	late := payment("r2", "2026-07-15", "2.00", "late")
 	b.f.set(func() {

@@ -23,7 +23,7 @@ import (
 var historyStart = time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 const (
-	// overlapDays are read again before the covered day, as banks add movements late.
+	// overlapDays are read again before the covered day, as banks add some Bank transactions late.
 	overlapDays = 7
 	// accountTimeout bounds one download, with all its pages.
 	accountTimeout = 10 * time.Minute

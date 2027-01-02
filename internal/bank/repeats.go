@@ -6,24 +6,25 @@ import "time"
 // the bank kept its reference.
 type sameReference struct {
 	reference string
-	movement
+	dayAndAmount
 }
 
 // sameText is what they share when the bank did not keep it.
 type sameText struct {
 	text string
-	movement
+	dayAndAmount
 }
 
-type movement struct {
+// dayAndAmount is what every repeat of a Bank transaction shares.
+type dayAndAmount struct {
 	date      time.Time
 	amount    int64
 	currency  string
 	direction Direction
 }
 
-func (t Transaction) movement() movement {
-	return movement{t.BookingDate.UTC(), t.Amount, t.Currency, t.Direction}
+func (t Transaction) dayAndAmount() dayAndAmount {
+	return dayAndAmount{t.BookingDate.UTC(), t.Amount, t.Currency, t.Direction}
 }
 
 // NewTransactions returns the downloaded Bank transactions of one Bank account that are
@@ -33,7 +34,7 @@ func (t Transaction) movement() movement {
 // stay. Stored ones of other days do no harm.
 //
 // doubtful counts the new ones whose reference was already taken: they may be a
-// correction or another movement, so they are kept.
+// correction or another Bank transaction, so they are kept.
 func NewTransactions(downloaded, stored []Transaction) (fresh []Transaction, doubtful int) {
 	// The stored ones still to match, as indexes.
 	byReference := map[sameReference][]int{}
@@ -41,11 +42,11 @@ func NewTransactions(downloaded, stored []Transaction) (fresh []Transaction, dou
 	references := map[string]bool{}
 	for i, t := range stored {
 		if t.Reference != "" {
-			k := sameReference{t.Reference, t.movement()}
+			k := sameReference{t.Reference, t.dayAndAmount()}
 			byReference[k] = append(byReference[k], i)
 			references[t.Reference] = true
 		}
-		k := sameText{t.Text, t.movement()}
+		k := sameText{t.Text, t.dayAndAmount()}
 		byText[k] = append(byText[k], i)
 	}
 
@@ -64,10 +65,10 @@ func NewTransactions(downloaded, stored []Transaction) (fresh []Transaction, dou
 	// Every match by reference goes first, so that none by text takes its place.
 	repeated := make([]bool, len(downloaded))
 	for i, t := range downloaded {
-		repeated[i] = t.Reference != "" && take(byReference[sameReference{t.Reference, t.movement()}])
+		repeated[i] = t.Reference != "" && take(byReference[sameReference{t.Reference, t.dayAndAmount()}])
 	}
 	for i, t := range downloaded {
-		if repeated[i] || take(byText[sameText{t.Text, t.movement()}]) {
+		if repeated[i] || take(byText[sameText{t.Text, t.dayAndAmount()}]) {
 			continue
 		}
 		if t.Reference != "" {

@@ -36,7 +36,7 @@
             <span>{{ .Label }}</span>
             <span class="download">
               {{ if not .Connected }}<span class="off">Not connected</span>{{ end }}
-              {{ if .Unreadable }}<span class="off">The bank doesn't give its transactions</span>{{ end }}
+              {{ if .Unreadable }}<span class="off">The bank doesn't give its Bank transactions</span>{{ end }}
               {{ if .Running }}<span>Downloading…</span>{{ else if .Failed }}<span class="failed">Download failed</span>{{ end }}
               {{ if .DownloadedAt }}<span class="off">{{ if or .Running .Failed }}Last downloaded{{ else }}Downloaded{{ end }} {{ .DownloadedAt }}</span>{{ else if not (or .Running .Failed .Unreadable) }}<span class="off">Not downloaded yet</span>{{ end }}
               {{ if .CanRetry }}
