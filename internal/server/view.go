@@ -79,6 +79,8 @@ type homeView struct {
 	// Today is today's date as the Forgive form's date input wants it
 	// ("2026-07-21"): its default and its upper bound.
 	Today string
+	// Proto is the throwaway prototype of issue #198; nil in the real app.
+	Proto *protoView
 }
 
 // balanceView is the Shared balance as shown: one sentence, and whether the two

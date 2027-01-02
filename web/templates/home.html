@@ -72,8 +72,9 @@
       </div>
       {{ if .ShowTabs }}
       <nav class="tabs" aria-label="Ledger views">
-        <a href="/"{{ if not .Shared }} class="active" aria-current="page"{{ end }}>Expenses</a>
+        <a href="/"{{ if not (or .Shared (and .Proto .Proto.Page)) }} class="active" aria-current="page"{{ end }}>Expenses</a>
         <a href="/shared"{{ if .Shared }} class="active" aria-current="page"{{ end }}>Shared</a>
+        {{ if .Proto }}{{ if .Proto.SummaryTab }}<a href="/?variant={{ .Proto.Variant }}"{{ if .Proto.Page }} class="active" aria-current="page"{{ end }}>Summary</a>{{ end }}{{ end }}
       </nav>
       {{ end }}
       <form class="logout" method="post" action="/logout">
@@ -81,7 +82,12 @@
       </form>
     </header>
 
+    {{ if .Proto }}{{ template "p-switcher" .Proto }}{{ end }}
     <div class="wrap">
+      {{ if and .Proto .Proto.Page }}
+      {{ if eq .Proto.Variant "A" }}{{ template "p-a" .Proto }}{{ else }}{{ template "p-d" .Proto }}{{ end }}
+      {{ else }}
+      {{ if and .Proto (not .Shared) }}{{ if eq .Proto.Variant "B" }}{{ template "p-b" .Proto }}{{ end }}{{ end }}
       {{ if .Shared }}
       <div class="balance{{ if .Balance.Even }} even{{ end }}" role="status" aria-label="{{ .Balance.Text }}">
         <div class="b-main">
@@ -180,9 +186,10 @@
         <section class="list" id="list" aria-label="{{ if .Shared }}Shared expenses{{ else }}Expenses{{ end }}">
           {{ if .Notice }}
           <p class="notice" role="status">{{ .Notice }}</p>
-          {{ end }}  {{ template "list" . }} {{ template "pager" .Pager }}
+          {{ end }}  {{ if and .Proto (not .Shared) (eq .Proto.Variant "C") }}{{ template "p-c" .Proto }}{{ else }}{{ template "list" . }} {{ template "pager" .Pager }}{{ end }}
         </section>
       </div>
+      {{ end }}
     </div>
   </body>
 </html>

@@ -1,0 +1,215 @@
+{{/* PROTOTYPE for issue #198, throwaway: never merge. See internal/server/prototype198.go. */}}
+{{ define "p-items" }}
+<ul class="p-items">
+  {{ range . }}<li><span class="p-date">{{ .Date }}</span><span>{{ .Desc }}{{ if .Shared }} <span class="chip paidby">my half</span>{{ end }}</span><span class="p-num">{{ .Amount }}</span></li>{{ end }}
+</ul>
+{{ end }}
+
+{{ define "p-a" }}
+<div class="pa">
+  <nav class="pa-months" aria-label="Months">
+    {{ range .Months }}
+    <a href="/?variant=A&m={{ .Key }}"{{ if .Selected }} class="on" aria-current="true"{{ end }}>
+      <span>{{ .Label }}</span><span class="p-num">{{ .Total }}</span>
+      <span class="p-track"><span style="width: {{ .Height }}%"></span></span>
+    </a>
+    {{ end }}
+  </nav>
+  <section>
+    <div class="pa-head">
+      {{ if .Older }}<a class="ghost icon-btn" href="/?variant=A&m={{ .Older }}" aria-label="Month before">←</a>{{ end }}
+      <h2>{{ .M.Label }}{{ if .M.Partial }} <small>so far</small>{{ end }}</h2>
+      {{ if .Newer }}<a class="ghost icon-btn" href="/?variant=A&m={{ .Newer }}" aria-label="Month after">→</a>{{ end }}
+    </div>
+    <div class="p-hero">{{ .M.Total }}</div>
+    {{ if .M.Delta }}<p class="p-delta">{{ if .M.Up }}▲{{ else }}▼{{ end }} {{ .M.Delta }}</p>{{ end }}
+    <p class="p-note">{{ .M.Own }} of my own + {{ .M.Half }} as my half of Shared</p>
+    <div class="pa-cats">
+      {{ range .Rows }}
+      <details>
+        <summary>
+          <span class="pa-name">{{ .Name }}</span><span class="p-num">{{ .Amount }}</span>
+          <span class="p-track"{{ if .Usual }} title="Usual: {{ .Usual }}"{{ end }}><span style="width: {{ .Width }}%"></span>{{ if .Usual }}<i style="left: {{ .UsualAt }}%"></i>{{ end }}</span>
+          <span class="pa-usual">{{ if .Usual }}usual {{ .Usual }}{{ end }}</span>
+        </summary>
+        {{ template "p-items" .Items }}
+      </details>
+      {{ end }}
+    </div>
+    {{ if .M.Delta }}<p class="p-note"><i class="p-tick"></i> Usual: the average of the three months before{{ if .M.Partial }}, up to the same day{{ end }}. Open a line to see its expenses.</p>{{ end }}
+  </section>
+</div>
+{{ end }}
+
+{{ define "p-b" }}
+<section class="pb-strip" aria-label="Monthly summary">
+  <div class="pb-now">
+    <div class="p-label">{{ .M.Label }}{{ if .M.Partial }} so far{{ end }}</div>
+    <div class="p-hero">{{ .M.Total }}</div>
+    {{ if .M.Delta }}<div class="p-delta">{{ if .M.Up }}▲{{ else }}▼{{ end }} {{ .M.Delta }}</div>{{ end }}
+  </div>
+  <ol class="pb-top">
+    {{ range $i, $r := .Rows }}{{ if lt $i 4 }}<li><span>{{ $r.Name }}</span><span class="p-num">{{ $r.Amount }}</span></li>{{ end }}{{ end }}
+  </ol>
+  <nav class="pb-cols" aria-label="Last six months">
+    {{ range .Strip }}
+    <a href="/?variant=B&m={{ .Key }}"{{ if .Selected }} class="on" aria-current="true"{{ end }} title="{{ .Label }}: {{ .Total }}">
+      <span class="pb-val">{{ .Total }}</span><span class="pb-col"><span style="height: {{ .Height }}%"></span></span><span>{{ .Short }}</span>
+    </a>
+    {{ end }}
+  </nav>
+</section>
+{{ end }}
+
+{{ define "p-c" }}
+{{ range $i, $m := .Months }}
+<details class="pc-month"{{ if eq $i 0 }} open{{ end }}>
+  <summary>
+    <span class="pc-name">{{ $m.Label }}{{ if $m.Partial }} <small>so far</small>{{ end }}</span><span class="pc-total">{{ $m.Total }}</span>
+    <span class="pc-top">{{ $m.Top }}</span><span class="p-delta">{{ if $m.Delta }}{{ if $m.Up }}▲{{ else }}▼{{ end }} {{ $m.Delta }}{{ end }}</span>
+  </summary>
+  <div class="pc-body">
+    <p class="p-note">{{ $m.Own }} in the days below + {{ $m.Half }} as my half of Shared</p>
+    {{ template "list" $m.List }}
+  </div>
+</details>
+{{ end }}
+{{ end }}
+
+{{ define "p-d" }}
+<section class="pd" aria-label="Year">
+  <div class="pd-scroll">
+  <table>
+    <thead><tr><th></th>{{ range .Columns }}<th scope="col">{{ .Short }}{{ if .Partial }}<small>so far</small>{{ end }}</th>{{ end }}<th scope="col" class="pd-avg">Average</th></tr></thead>
+    <tbody>
+      <tr class="pd-total"><th scope="row">Total</th>{{ range .Columns }}<td>{{ .Total }}</td>{{ end }}<td class="pd-avg"></td></tr>
+      {{ range $row := .Table }}
+      <tr><th scope="row">{{ .Name }}</th>{{ range .Cells }}<td class="l{{ .Level }}{{ if .Selected }} on{{ end }}">{{ if .Amount }}<a href="/?variant=D&m={{ .Month }}&cat={{ $row.Name }}#cell">{{ .Amount }}</a>{{ end }}</td>{{ end }}<td class="pd-avg">{{ .Average }}</td></tr>
+      {{ end }}
+    </tbody>
+  </table>
+  </div>
+  <script>
+  // The newest month is the one that matters: on a phone, start at the right.
+  document.querySelectorAll(".pd-scroll").forEach(function (el) { el.scrollLeft = el.scrollWidth; });
+</script>
+  <p class="p-note pd-key"><i class="l1"></i> over 1.25 times the average of its line <i class="l2"></i> over twice. Press an amount to see its expenses. Shared expenses count as my half.</p>
+  {{ if .CellItems }}
+  <div id="cell" class="pd-cell"><h2>{{ .CellCat }}, {{ .M.Label }}</h2>{{ template "p-items" .CellItems }}</div>
+  {{ end }}
+</section>
+{{ end }}
+
+{{ define "p-switcher" }}
+<div class="p-switch" role="group" aria-label="Prototype variants">
+  <a href="/?variant={{ .Prev }}" id="p-prev" aria-label="Previous variant">←</a>
+  <span><b>{{ .Variant }}</b> {{ .Name }}</span>
+  <a href="/?variant={{ .Next }}" id="p-next" aria-label="Next variant">→</a>
+</div>
+<script>
+  addEventListener("keydown", function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest("input, textarea, [contenteditable]")) return;
+    var id = { ArrowLeft: "p-prev", ArrowRight: "p-next" }[e.key];
+    if (id) document.getElementById(id).click();
+  });
+</script>
+<style>
+  body { padding-bottom: 70px; }
+  .p-switch { position: fixed; z-index: 50; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; background: #111; color: #fff; border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.35); font-size: 14px; white-space: nowrap; }
+  .p-switch a { color: #fff; text-decoration: none; padding: 11px 18px; font-size: 18px; }
+  .p-num, .p-hero, .pc-total, .pd td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .p-num { font-weight: 600; text-align: right; }
+  .p-hero { font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
+  .p-delta { color: var(--ink); font-size: 14px; margin: 2px 0; }
+  .p-note { color: var(--muted); font-size: 13px; margin: 6px 0; }
+  .p-track { position: relative; display: block; height: 10px; background: #e9ebee; border-radius: 4px; }
+  .p-track > span { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+  .p-track > i, .p-tick { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--ink); }
+  .p-tick { position: static; display: inline-block; height: 12px; vertical-align: -2px; margin-right: 4px; }
+  .p-items { list-style: none; margin: 0; padding: 4px 0 12px; }
+  .p-items li { display: grid; grid-template-columns: 60px 1fr auto; gap: 8px; padding: 6px 0; font-size: 14px; border-top: 1px solid var(--line); }
+  .p-date, small { color: var(--muted); font-weight: 400; }
+
+  /* A */
+  .pa { display: grid; grid-template-columns: 250px 1fr; gap: 48px; align-items: start; }
+  .pa-months a { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; padding: 9px 12px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 14px; }
+  .pa-months a:hover { background: #e9ebee; }
+  .pa-months a.on { background: var(--panel); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+  .pa-months .p-track { grid-column: 1 / -1; height: 4px; }
+  .pa-months a:not(.on) .p-track > span { background: #94a3a0; }
+  .pa-head { display: flex; align-items: center; gap: 12px; }
+  .pa-head h2 { margin: 0; font-size: 18px; }
+  .pa-head .ghost { font-size: 16px; }
+  .pa-cats { margin: 20px 0 14px; }
+  .pa-cats details { border-bottom: 1px solid var(--line); }
+  .pa-cats summary { display: grid; grid-template-columns: 130px 80px 1fr 90px; gap: 16px; align-items: center; padding: 13px 0; cursor: pointer; list-style: none; }
+  .pa-cats summary::-webkit-details-marker { display: none; }
+  .pa-name { font-weight: 600; }
+  .pa-usual { color: var(--muted); font-size: 13px; text-align: right; }
+
+  /* B */
+  .pb-strip { display: grid; grid-template-columns: auto 1fr 300px; gap: 36px; align-items: end; padding: 16px 20px; margin-bottom: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .p-label { color: var(--muted); font-size: 14px; }
+  .pb-top { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .pb-top li { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .pb-cols { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .pb-cols a { text-align: center; text-decoration: none; color: var(--muted); font-size: 12px; }
+  .pb-val { display: block; font-size: 11px; visibility: hidden; white-space: nowrap; }
+  .pb-cols a.on .pb-val, .pb-cols a:hover .pb-val { visibility: visible; color: var(--ink); }
+  .pb-col { display: flex; align-items: flex-end; height: 60px; margin: 2px 0 4px; }
+  .pb-col > span { width: 100%; max-width: 24px; margin: 0 auto; background: #b9c6c0; border-radius: 4px 4px 0 0; }
+  .pb-cols a.on .pb-col > span { background: var(--accent); }
+  .pb-cols a.on { color: var(--ink); font-weight: 600; }
+
+  /* C */
+  .pc-month { border-bottom: 1px solid var(--line); }
+  .pc-month > summary { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; padding: 14px 6px; cursor: pointer; list-style: none; }
+  .pc-month > summary::-webkit-details-marker { display: none; }
+  .pc-month > summary:hover { background: #fafbfc; }
+  .pc-name { font-size: 17px; font-weight: 600; }
+  .pc-name::before { content: "▸"; display: inline-block; width: 18px; color: var(--muted); }
+  .pc-month[open] .pc-name::before { content: "▾"; }
+  .pc-total { font-size: 20px; font-weight: 700; text-align: right; }
+  .pc-top { color: var(--muted); font-size: 14px; padding-left: 18px; }
+  .pc-month .p-delta { text-align: right; font-size: 13px; color: var(--muted); }
+  .pc-body { padding: 0 0 20px 18px; }
+
+  /* D */
+  .pd-scroll { overflow-x: auto; }
+  .pd table { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 13px; }
+  .pd th { text-align: left; font-weight: 600; white-space: nowrap; padding: 6px 8px 6px 0; }
+  .pd thead th { text-align: right; padding-right: 6px; color: var(--muted); vertical-align: bottom; }
+  .pd thead small { display: block; font-size: 11px; }
+  .pd td { text-align: right; padding: 0; height: 38px; border-radius: 4px; }
+  .pd td a, .pd-total td, td.pd-avg { padding: 9px 6px; }
+  .pd td a { display: block; color: inherit; text-decoration: none; }
+  .pd td a:hover { text-decoration: underline; }
+  .pd-total td { font-weight: 700; }
+  .pd .pd-avg { color: var(--muted); padding-left: 14px; }
+  .pd .l1 { background: #c5dfd1; }
+  .pd .l2 { background: var(--accent); color: #fff; }
+  .pd td.on { outline: 2px solid var(--ink); }
+  .pd-key i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-left: 6px; }
+  .pd-cell { max-width: 560px; margin-top: 24px; }
+  .pd-cell h2 { font-size: 16px; margin: 0 0 8px; }
+
+  @media (max-width: 640px) {
+    .pa { grid-template-columns: 1fr; }
+    .pa-months { display: none; }
+    .pa-head { justify-content: center; }
+    .pa .p-hero, .pa .p-delta, .pa section > .p-note { text-align: center; }
+    .pa-cats summary { grid-template-columns: 1fr 86px; gap: 6px 12px; }
+    .pa-cats .p-track { grid-column: 1; }
+    /* B: the entry box stays first, the strip goes between it and the list. */
+    .wrap:has(.pb-strip) { display: flex; flex-direction: column; gap: 16px; }
+    .wrap:has(.pb-strip) .shell { display: contents; }
+    .pb-strip { order: 1; margin: 0; grid-template-columns: 1fr 1fr; gap: 14px 20px; padding: 14px; }
+    .wrap:has(.pb-strip) .list { order: 2; }
+    .pb-strip .p-hero { font-size: 28px; }
+    .pb-cols { grid-column: 1 / -1; }
+    .pc-body { padding-left: 0; }
+    .pc-top, .pc-month .p-delta { grid-column: 1 / -1; text-align: left; padding-left: 18px; }
+    .pd th:first-child { position: sticky; left: 0; background: var(--bg); z-index: 1; }
+  }
+</style>
+{{ end }}
