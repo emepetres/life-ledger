@@ -123,7 +123,6 @@ jobs:
               .agents/*) ;;
               .claude/*) ;;
               skills-lock.json) ;;
-              manual-process-samples/*) ;;
               *) image=true; break ;;
             esac
           done <<< "$changed"
