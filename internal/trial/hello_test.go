@@ -8,6 +8,6 @@ import (
 
 func TestHello(t *testing.T) {
 	if got, want := trial.Hello("Ana"), "Hello, Ana."; got != want {
-		t.Errorf("Hello = %q, want %q", got, want)
+		t.Errorf("Hello(%q) = %q, want %q", "Ana", got, want)
 	}
 }
