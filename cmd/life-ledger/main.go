@@ -54,7 +54,8 @@ func main() {
 		log.Fatalf("configuring auth: %v", err)
 	}
 
-	handler, err := server.New(st, server.WithGuard(guard))
+	opts := append([]server.Option{server.WithGuard(guard)}, bankOptions(os.Getenv)...)
+	handler, err := server.New(st, opts...)
 	if err != nil {
 		log.Fatalf("building server: %v", err)
 	}

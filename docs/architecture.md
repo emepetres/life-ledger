@@ -60,6 +60,12 @@ internal/auth/       Access control. The protective middleware, the HMAC-signed
                      stateless session cookie (carrying which of the two users
                      logged in), and a per-IP in-memory login rate limiter.
                      (ADR-0004, ADR-0015)
+internal/enablebanking/  The client for the Enable Banking API, the provider
+                     that reads Bank accounts, and the only package that knows
+                     it. Lists the banks of a country. Signs each request with
+                     a short-lived RS256 token; its base address can be
+                     replaced, for tests. Its errors are safe to log: no URL,
+                     key or provider's text. (ADR-0017)
 internal/server/     HTTP surface. Routes and handlers for the home page,
                      add/preview, and one kind-qualified edit path plus delete
                      (/edit/{kind}/{id}, /delete/{kind}/{id}) — each rebuilds
@@ -70,7 +76,13 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      ordinary, `/shared` shared + settlements + forgivenesses + balance;
                      Carla is confined to the latter), `POST /forgive` (Javi only,
                      ADR-0016), login/logout, and the
-                     unauthenticated health check. view.go assembles the net-first,
+                     unauthenticated health check. Every route is in one table
+                     (`routes`); `carlaRoutes` lists the ones Carla can reach
+                     and the rest answer her with 404. `/settings` (settings.go,
+                     Javi only) lists the banks that can be connected, and opens
+                     even if the provider fails. `chromeView` and the `header`
+                     template are the header shared by every page.
+                     view.go assembles the net-first,
                      day-grouped feed (net cost derived at render time; stored
                      amount stays full) into one discriminated rowView; renders
                      html/template views and htmx fragments. The feed is one
@@ -93,14 +105,17 @@ flowchart TD
     auth["internal/auth<br/>(guard, session, rate limit)"]
     store["internal/store<br/>(SQLite repository)"]
     expense["internal/expense<br/>(parser + Expense record)"]
+    enablebanking["internal/enablebanking<br/>(bank provider client)"]
     web["web<br/>(embedded templates + htmx)"]
 
     main --> server
     main --> auth
     main --> store
+    main --> enablebanking
     server --> auth
     server --> store
     server --> expense
+    server --> enablebanking
     server --> web
     store --> expense
 ```
@@ -150,7 +165,8 @@ Two invariants worth noting:
   `expense.Parse`, so the live preview shows exactly what would be stored, and the
   server re-validates the save gate even if a no-JS client skips the preview.
 - **Auth is a gate, not a decoration.** The guard middleware wraps the whole mux;
-  only `/login`, `/health`, and `/static/` bypass it (ADR-0004).
+  only `/login`, `/health`, and `/static/` bypass it (ADR-0004). Behind it, a new
+  route is closed to Carla until it is added to her list (ADR-0015).
 
 ## Deployment topology
 
@@ -232,6 +248,9 @@ flowchart LR
 | `LIFELEDGER_CARLA_PASSWORD_HASH` | `app.env` | bcrypt hash of Carla's password (optional; she sees only the Shared tab, ADR-0015). |
 | `LIFELEDGER_SESSION_KEY` | `app.env` | Session-cookie signing secret (required in prod). |
 | `LIFELEDGER_SECURE_COOKIE` | unit → `true` | `Secure` flag on the session cookie. |
+| `LIFELEDGER_BANK_APP_ID` | optional | Id of the application at the bank provider (ADR-0017). Without this and the next two, or if one is wrong, the app logs why and the bank features are off. |
+| `LIFELEDGER_BANK_KEY_PATH` | optional | File with that application's RSA private key, in PEM format. |
+| `LIFELEDGER_PUBLIC_URL` | optional | Public address of the app, for the bank to send Javi back to. |
 | `TZ` | unit → `Europe/Madrid` | Selects the embedded zoneinfo so "today" is the local day. |
 
 ## Decision record

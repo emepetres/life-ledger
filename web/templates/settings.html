@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings · Life Ledger</title>
+    <link rel="stylesheet" href="{{ asset "style.css" }}" />
+    <link rel="icon" type="image/svg+xml" href="{{ asset "favicon.svg" }}" />
+  </head>
+  <body>
+    {{ template "header" .Chrome }}
+
+    <main class="wrap settings">
+      <h2>Settings</h2>
+      <section class="panel" aria-labelledby="connect-bank">
+        <h3 id="connect-bank">Connect a bank</h3>
+        {{ if not .ConnectingOn }}
+        <p class="notice">Connecting banks is off: the app has no valid configuration for the bank provider. Its log says why.</p>
+        {{ else if .BanksFailed }}
+        <p class="notice" role="status">The list of banks isn't available: the bank provider failed or took too long. Reload the page to try again.</p>
+        {{ else if not .Banks }}
+        <p class="notice" role="status">The bank provider lists no banks.</p>
+        {{ else }}
+        <label for="bank">Bank</label>
+        <select id="bank" name="bank">
+          {{ range .Banks }}
+          <option>{{ .Name }}</option>
+          {{ end }}
+        </select>
+        {{ end }}
+      </section>
+    </main>
+  </body>
+</html>

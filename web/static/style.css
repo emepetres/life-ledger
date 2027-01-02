@@ -66,7 +66,9 @@ h1 { font-size: 18px; margin: 0; }
   display: grid; place-items: center; font-weight: 700;
 }
 .app-header .sub { color: var(--muted); font-size: 13px; }
-.app-header .logout { margin-left: auto; }
+.app-header .tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.app-header .icon-btn { --btn: 36px; }
+.app-header .icon-btn.active { background: var(--accent-soft); color: var(--amount); border-color: transparent; }
 .app-header .logout .ghost { min-height: 36px; font-size: 14px; }
 /* Tab navigation (Expenses / Shared): Javi only — Carla has just the one view. */
 .app-header .tabs { display: flex; gap: 4px; margin-left: 24px; }
@@ -80,6 +82,22 @@ h1 { font-size: 18px; margin: 0; }
 .wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px 40px; }
 
 .shell { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
+
+/* ---- Settings: one column of panels ---- */
+.settings { max-width: 680px; }
+.settings h2 { font-size: 20px; margin: 8px 0 14px; }
+.panel {
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 16px;
+}
+.panel h3 { margin: 0 0 12px; font-size: 15px; }
+.panel .notice { margin: 0; }
+.panel label { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+/* 16px, as inputs: anything smaller makes iOS zoom the page. */
+.panel select {
+  width: 100%; min-height: 44px; padding: 0 10px; font: inherit; font-size: 16px;
+  border: 1.5px solid #cdd2d9; border-radius: 10px; background: #fff; color: var(--ink);
+}
 
 /* ---- quick-add rail ---- */
 .entry {
@@ -299,7 +317,7 @@ button.primary:disabled { background: #c9ccd1; cursor: not-allowed; }
 
 /* Touch screens (any width): bigger targets, nothing hidden behind hover. */
 @media (pointer: coarse) {
-  :root { --btn: 40px; }
+  :root, .app-header .icon-btn { --btn: 40px; }
   .row .acts, .pb .acts { opacity: 1; }
 }
 

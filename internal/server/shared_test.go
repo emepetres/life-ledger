@@ -32,8 +32,9 @@ func newTwoUserServer(t *testing.T) (*httptest.Server, *store.Store) {
 	return newTwoUserServerAt(t, testToday)
 }
 
-// newTwoUserServerAt is newTwoUserServer with the clock frozen at now.
-func newTwoUserServerAt(t *testing.T, now time.Time) (*httptest.Server, *store.Store) {
+// newTwoUserServerAt is newTwoUserServer with the clock frozen at now, and any more
+// options the test needs.
+func newTwoUserServerAt(t *testing.T, now time.Time, opts ...server.Option) (*httptest.Server, *store.Store) {
 	t.Helper()
 	hash := func(pw string) []byte {
 		h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.MinCost)
@@ -51,7 +52,8 @@ func newTwoUserServerAt(t *testing.T, now time.Time) (*httptest.Server, *store.S
 		t.Fatal(err)
 	}
 	st := openTempStore(t)
-	h, err := server.New(st, server.WithClock(func() time.Time { return now }), server.WithGuard(guard))
+	opts = append([]server.Option{server.WithClock(func() time.Time { return now }), server.WithGuard(guard)}, opts...)
+	h, err := server.New(st, opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

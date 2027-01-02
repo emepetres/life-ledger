@@ -77,6 +77,8 @@ type Server struct {
 	// backs the login/logout routes. Nil leaves the app unguarded, which only the
 	// non-auth handler tests do — production always wires a guard (see cmd).
 	guard *auth.Guard
+	// banks is the provider of the bank features, nil when they are off (ADR-0017).
+	banks BankProvider
 }
 
 // Option customises a Server at construction time.
@@ -189,6 +191,9 @@ func (s *Server) routes(staticFS fs.FS) []route {
 		// It is the only page Carla sees.
 		{"GET /shared", http.HandlerFunc(s.handleShared)},
 
+		// Settings, only for Javi: the banks that can be connected (ADR-0017).
+		{"GET /settings", http.HandlerFunc(s.handleSettings)},
+
 		// Home page (the ordinary tab). Only "/" itself, so unknown paths 404.
 		{"GET /{$}", http.HandlerFunc(s.handleHome)},
 
@@ -249,11 +254,12 @@ func unauthenticatedOK(r *http.Request) bool {
 	return p == "/login" || p == "/health" || strings.HasPrefix(p, "/static/")
 }
 
-// Tab paths and the form value that tells /add and /preview which tab a line was
+// Tab and page paths, and the form value that tells /add and /preview which tab a line was
 // typed in.
 const (
 	ordinaryPath = "/"
 	sharedPath   = "/shared"
+	settingsPath = "/settings"
 	tabShared    = "shared"
 )
 
@@ -443,8 +449,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 		v.EditKind = routeKind(v.Intent)
 	}
 	v.Shared = v.Intent.IsShared()
-	v.ShowTabs = !isCarla(r)
-	v.IsJavi = !isCarla(r)
+	v.Chrome = chrome(r, tabPath(v.Shared))
 	v.Today = now.Format(forgiveDateLayout)
 	if v.Shared {
 		balance, err := s.sharedBalance(r.Context())
