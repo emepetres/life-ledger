@@ -36,6 +36,13 @@ func newTwoUserServer(t *testing.T) (*httptest.Server, *store.Store) {
 // options the test needs.
 func newTwoUserServerAt(t *testing.T, now time.Time, opts ...server.Option) (*httptest.Server, *store.Store) {
 	t.Helper()
+	st := openTempStore(t)
+	return newTwoUserServerOver(t, st, now, opts...), st
+}
+
+// newTwoUserServerOver is newTwoUserServerAt over a store that exists.
+func newTwoUserServerOver(t *testing.T, st *store.Store, now time.Time, opts ...server.Option) *httptest.Server {
+	t.Helper()
 	hash := func(pw string) []byte {
 		h, err := bcrypt.GenerateFromPassword([]byte(pw), bcrypt.MinCost)
 		if err != nil {
@@ -51,7 +58,6 @@ func newTwoUserServerAt(t *testing.T, now time.Time, opts ...server.Option) (*ht
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := openTempStore(t)
 	opts = append([]server.Option{server.WithClock(func() time.Time { return now }), server.WithGuard(guard)}, opts...)
 	h, err := server.New(st, opts...)
 	if err != nil {
@@ -59,7 +65,7 @@ func newTwoUserServerAt(t *testing.T, now time.Time, opts ...server.Option) (*ht
 	}
 	ts := httptest.NewServer(h)
 	t.Cleanup(ts.Close)
-	return ts, st
+	return ts
 }
 
 // as logs a fresh client in with password and returns it, with redirects NOT

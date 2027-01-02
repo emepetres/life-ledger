@@ -18,6 +18,8 @@ assets, and DB migrations are all `go:embed`'d, so there are no sidecar files.
 ```
 cmd/life-ledger/     Entrypoint: reads config from the environment, wires the
                      store + auth guard + server, starts net/http with timeouts.
+                     On SIGTERM it lets the requests in progress finish, cuts
+                     the downloads and closes the store, in that order.
                      Embeds tzdata (import _ "time/tzdata") so "today" is correct
                      on a minimal container image (ADR-0010).
 cmd/hashpw/          Dev helper: bcrypt-hash a password for LIFELEDGER_PASSWORD_HASH.
@@ -42,8 +44,19 @@ internal/expense/    Domain core. The free-text parser (raw line -> ParsedEntry)
                      ADR-0008, ADR-0009)
 internal/bank/       Domain of what is read from Javi's banks: Bank connection,
                      Bank account (with the label that tells it apart) and Bank
-                     transaction. No I/O, and it does not know the provider.
+                     transaction. `NewTransactions` decides which downloaded
+                     ones are new, and `ParseAmount` reads an exact amount.
+                     No I/O, and it does not know the provider.
                      (ADR-0017)
+internal/download/   The Downloader: brings the Bank transactions of each Bank
+                     account from the provider to the store, in the background,
+                     each account on its own and never one twice at once. Asks
+                     from the covered day minus 7 days, or from 1 January 2026;
+                     if the bank refuses so long a period, takes what it gives
+                     and leaves the covered day before the gap. `Stop` cuts what
+                     is running, which stores nothing; `Wait` is for the tests.
+                     What is running is only in memory; the store has a download
+                     as interrupted from its start until it ends. (ADR-0017)
 internal/store/      Persistence. A repository over one SQLite file via the
                      pure-Go modernc.org/sqlite driver; owns the self-creating
                      startup path and embedded goose migrations, and sets the
@@ -53,7 +66,8 @@ internal/store/      Persistence. A repository over one SQLite file via the
                      DELETE CASCADE), and three apart for the banks (bank.go):
                      `bank_connection`, `bank_account` and `bank_transaction`.
                      A Bank connection is saved with its accounts in one
-                     database transaction, and saving it again renews it;
+                     database transaction, and saving it again renews it. So is
+                     a download, with its account's days (bankdownload.go);
                      a thin per-table repository of per-record CRUD and two
                      sets of lists: List / ListIncomes / ListForgivenesses
                      read every record, for the Shared balance; their *Window
@@ -70,9 +84,10 @@ internal/auth/       Access control. The protective middleware, the HMAC-signed
                      (ADR-0004, ADR-0015)
 internal/enablebanking/  The client for the Enable Banking API, the provider
                      that reads Bank accounts, and the only package that knows
-                     it. Lists the banks of a country, starts a sign-in at one
-                     and exchanges the code it gives for a session with its
-                     accounts. Signs each request with
+                     it. Lists the banks of a country, starts a sign-in at one,
+                     exchanges the code it gives for a session with its
+                     accounts, and reads the booked transactions of an account
+                     since a day, with all their pages and no balance. Signs each request with
                      a short-lived RS256 token; its base address can be
                      replaced, for tests. Its errors are safe to log: no URL,
                      key or provider's text. (ADR-0017)
@@ -95,7 +110,10 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      `POST /settings/bank/connect` sends Javi to sign in with a
                      random state, kept in memory, valid once and for 30
                      minutes, and `GET /settings/bank/callback` takes him back
-                     and always redirects to Settings with the result. `chromeView` and the `header`
+                     and always redirects to Settings with the result.
+                     downloads.go starts the downloads then, shows how each goes
+                     in Settings, and retries a first one that failed
+                     (`POST /settings/bank/accounts/{id}/retry`). `chromeView` and the `header`
                      template are the header shared by every page.
                      view.go assembles the net-first,
                      day-grouped feed (net cost derived at render time; stored
@@ -121,6 +139,7 @@ flowchart TD
     store["internal/store<br/>(SQLite repository)"]
     expense["internal/expense<br/>(parser + Expense record)"]
     bank["internal/bank<br/>(Bank records)"]
+    download["internal/download<br/>(background downloads)"]
     enablebanking["internal/enablebanking<br/>(bank provider client)"]
     web["web<br/>(embedded templates + htmx)"]
 
@@ -128,19 +147,25 @@ flowchart TD
     main --> auth
     main --> store
     main --> enablebanking
+    main --> download
     server --> auth
     server --> store
     server --> expense
     server --> bank
     server --> enablebanking
     server --> web
+    download --> store
+    download --> enablebanking
+    download --> bank
+    download --> expense
+    enablebanking --> bank
     store --> expense
     store --> bank
 ```
 
 `internal/expense` and `internal/bank` are the leaf domain packages — everything
 depends inward on them, and they depend on nothing. The `server` package defines its own narrow `Store`
-interface (the expense and income CRUD, create/delete of Forgivenesses, the full lists, their windowed twins, `OldestDate` and the Bank connections), so the
+interface (the expense and income CRUD, create/delete of Forgivenesses, the full lists, their windowed twins, `OldestDate` and the Bank connections) and `Downloads`, so the
 HTTP layer depends on behaviour, not on the concrete SQLite store — which is what
 lets the handlers be tested as a black box against a real temp-file store.
 

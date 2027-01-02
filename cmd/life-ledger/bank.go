@@ -8,9 +8,12 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
+	"github.com/emepetres/life-ledger/internal/download"
 	"github.com/emepetres/life-ledger/internal/enablebanking"
 	"github.com/emepetres/life-ledger/internal/server"
+	"github.com/emepetres/life-ledger/internal/store"
 )
 
 // The settings of the bank features (ADR-0017), optional together:
@@ -26,16 +29,18 @@ const (
 	envPublicURL   = "LIFELEDGER_PUBLIC_URL"
 )
 
-// bankOptions turns the bank features on if they are configured. If not, it logs why
-// and leaves them off: they never stop the app from starting.
-func bankOptions(getenv func(string) string) []server.Option {
+// bankOptions turns the bank features on if they are configured, with the downloader
+// that works over st: stop it before closing st. If not, it logs why and leaves them
+// off, with no downloader: they never stop the app from starting.
+func bankOptions(getenv func(string) string, st *store.Store) ([]server.Option, *download.Downloader) {
 	client, publicURL, err := bankClient(getenv)
 	if err != nil {
 		log.Printf("bank features off: %v", err)
-		return nil
+		return nil, nil
 	}
 	log.Printf("bank features on")
-	return []server.Option{server.WithBankProvider(client, publicURL)}
+	downloads := download.New(st, client, time.Now)
+	return []server.Option{server.WithBankProvider(client, publicURL), server.WithDownloads(downloads)}, downloads
 }
 
 // bankClient builds the provider's client from the environment, and returns it with

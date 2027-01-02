@@ -63,9 +63,23 @@ type Account struct {
 	CoveredUntil time.Time
 	// DownloadedAt is when it was last downloaded correctly. Zero if it never was.
 	DownloadedAt time.Time
+	// DownloadError is the code of why the last download did not end well, or "" if it
+	// did or there was none. It is DownloadInterrupted from the start of a download
+	// until its end, so that one cut by a restart does not look as running.
+	DownloadError string
 	// Connected is false when the bank no longer gave it on the last renewal.
 	Connected bool
 }
+
+// Codes of Account.DownloadError, apart from the provider's own.
+const (
+	DownloadInterrupted = "INTERRUPTED"
+	DownloadFailed      = "FAILED"
+)
+
+// Readable reports whether its Bank transactions can be downloaded, if its Bank
+// connection has not ended.
+func (a Account) Readable() bool { return a.Connected && a.UID != "" }
 
 // Label is the short text that tells the account apart: its tag, or its name, or its
 // bank and the last four digits of its IBAN.

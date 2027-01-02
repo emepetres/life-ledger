@@ -238,3 +238,28 @@ func TestBankTransactionTableAllowsRepeatedAndMissingFields(t *testing.T) {
 		}
 	}
 }
+
+// A download is stored whole or not at all, with the days of its account.
+func TestABankDownloadIsStoredWholeOrNotAtAll(t *testing.T) {
+	ctx := context.Background()
+	s := openBankStore(t)
+	connect(t, s, "Made-up Bank", "session-1", bank.Account{IdentificationHash: "h1", UID: "u1", Currency: "EUR"})
+	id := bankAccounts(t, s)["h1"].ID
+	day := time.Date(2026, 7, 21, 0, 0, 0, 0, time.UTC)
+	good := bank.Transaction{BookingDate: day, Amount: 1, Currency: "EUR", Direction: bank.Debit, Raw: "{}"}
+	bad := good
+	bad.Direction = "sideways"
+	if err := s.StartBankDownload(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.SaveBankDownload(ctx, BankDownload{AccountID: id, At: day, CoveredUntil: day, Transactions: []bank.Transaction{good, bad}}); err == nil {
+		t.Fatal("a Bank transaction without a direction was stored")
+	}
+	list, err := s.ListBankTransactions(ctx, id)
+	if err != nil || len(list) != 0 {
+		t.Errorf("stored %+v, %v; want nothing", list, err)
+	}
+	if a := bankAccounts(t, s)["h1"]; !a.CoveredUntil.IsZero() || !a.DownloadedAt.IsZero() || a.DownloadError != bank.DownloadInterrupted {
+		t.Errorf("the account moved: %+v", a)
+	}
+}

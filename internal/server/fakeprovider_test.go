@@ -45,7 +45,20 @@ type fakeProvider struct {
 	// fail, when set, answers every request in place of the normal one.
 	fail http.HandlerFunc
 
+	// transactions are what each Bank account has, by its hash, in the provider's JSON.
+	// Set them, and the next two, with set, as downloads run in the background.
+	transactions map[string][]string
+	// limit, when set, is the oldest day that the banks give.
+	limit string
+	// oneSession refuses the accounts of any session but the last.
+	oneSession bool
+	// onPage, when set, answers a request for transactions in place of the normal one
+	// if it returns true. page starts at 1.
+	onPage func(w http.ResponseWriter, r *http.Request, hash string, page int) bool
+
 	mu sync.Mutex
+	// reads are the first pages asked for.
+	reads []fakeRead
 	// auths are the sign-ins it was asked to start.
 	auths []fakeAuth
 	// codes are the ones it accepts, once each, with the accounts they give.
@@ -162,6 +175,7 @@ func newFakeProvider(t *testing.T) *fakeProvider {
 	mux.HandleFunc("GET /aspsps", f.listBanks)
 	mux.HandleFunc("POST /auth", f.startAuth)
 	mux.HandleFunc("POST /sessions", f.authorize)
+	mux.HandleFunc("GET /accounts/{uid}/transactions", f.listTransactions)
 	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := checkToken(r); err != nil {
 			t.Errorf("%s %s: %v", r.Method, r.URL.Path, err)
@@ -253,4 +267,86 @@ func checkToken(r *http.Request) error {
 		return fmt.Errorf("token valid from %d to %d, and now is %d", claims.Iat, claims.Exp, now)
 	}
 	return nil
+}
+
+// fakeRead is a request for the first page of transactions.
+type fakeRead struct{ hash, from, strategy string }
+
+// set changes the fake while downloads may be running.
+func (f *fakeProvider) set(change func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change()
+}
+
+// takeReads returns what was asked for since the last time.
+func (f *fakeProvider) takeReads() []fakeRead {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	reads := f.reads
+	f.reads = nil
+	return reads
+}
+
+// fakePageSize is how many transactions go in a page. An empty page with a key comes
+// before each one.
+const fakePageSize = 2
+
+// listTransactions answers GET /accounts/{uid}/transactions as the provider's
+// documentation says: in pages, with the other parameters always the same.
+func (f *fakeProvider) listTransactions(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	session, hash, _ := strings.Cut(strings.TrimPrefix(r.PathValue("uid"), "uid-"), "-")
+	current, onPage, limit, all := fmt.Sprint(f.sessions), f.onPage, f.limit, f.transactions[hash]
+	query := r.URL.Query()
+	from, strategy, key := query.Get("date_from"), query.Get("strategy"), query.Get("continuation_key")
+	params := from + "," + strategy
+	page := 1
+	if key == "" {
+		f.reads = append(f.reads, fakeRead{hash, from, strategy})
+	} else {
+		var sent string
+		_, _ = fmt.Sscanf(key, "key/%d/%s", &page, &sent)
+		if sent != params {
+			f.mu.Unlock()
+			fakeError(w, http.StatusUnprocessableEntity, "WRONG_CONTINUATION_KEY")
+			return
+		}
+	}
+	f.mu.Unlock()
+
+	if onPage != nil && onPage(w, r, hash, page) {
+		return
+	}
+	switch {
+	case session != current && f.oneSession:
+		fakeError(w, http.StatusUnauthorized, "EXPIRED_SESSION")
+		return
+	case query.Get("transaction_status") != "BOOK" || from == "":
+		fakeError(w, http.StatusUnprocessableEntity, "WRONG_REQUEST_PARAMETERS")
+		return
+	case from < limit && strategy == "default":
+		fakeError(w, http.StatusUnprocessableEntity, "WRONG_TRANSACTIONS_PERIOD")
+		return
+	}
+	given := []json.RawMessage{}
+	for _, t := range all {
+		var d struct {
+			Date string `json:"booking_date"`
+		}
+		_ = json.Unmarshal([]byte(t), &d)
+		if d.Date == "" || d.Date >= max(from, limit) {
+			given = append(given, json.RawMessage(t))
+		}
+	}
+	out := map[string]any{"transactions": []json.RawMessage{}, "continuation_key": nil}
+	first := (page/2 - 1) * fakePageSize
+	if page%2 == 0 && first < len(given) {
+		out["transactions"] = given[first:min(first+fakePageSize, len(given))]
+	}
+	if page/2*fakePageSize < len(given) {
+		out["continuation_key"] = fmt.Sprintf("key/%d/%s", page+1, params)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
 }

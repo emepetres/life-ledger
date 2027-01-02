@@ -87,6 +87,8 @@ type Server struct {
 	banks BankProvider
 	// bankReturnURL is where a bank sends Javi back.
 	bankReturnURL string
+	// downloads brings the Bank transactions, nil when the bank features are off.
+	downloads Downloads
 	// signIns are the ones started at a bank and not finished yet.
 	signIns signIns
 }
@@ -207,6 +209,8 @@ func (s *Server) routes(staticFS fs.FS) []route {
 		{"GET " + settingsPath, http.HandlerFunc(s.handleSettings)},
 		{"POST /settings/bank/connect", http.HandlerFunc(s.handleConnectBank)},
 		{"GET " + bankReturnPath, http.HandlerFunc(s.handleBankReturn)},
+		// Try the first download of a Bank account again.
+		{"POST /settings/bank/accounts/{id}/retry", http.HandlerFunc(s.handleRetryDownload)},
 
 		// Home page (the ordinary tab). Only "/" itself, so unknown paths 404.
 		{"GET /{$}", http.HandlerFunc(s.handleHome)},
