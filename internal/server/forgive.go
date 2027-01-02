@@ -12,16 +12,12 @@ import (
 const forgiveDateLayout = "2006-01-02"
 
 // handleForgive records a Forgiveness: Javi giving up what Carla owes him on the
-// Shared balance, without money moving (ADR-0016). Carla gets a 404, as for any
-// route outside her scope. Anything Javi cannot forgive — nothing owed, or Javi is
+// Shared balance, without money moving (ADR-0016). It is not on Carla's list of
+// routes (carlaRoutes). Anything Javi cannot forgive — nothing owed, or Javi is
 // the debtor, a bad amount (zero, unreadable, above the balance) or a bad or
 // future date — is a 422 back on the Shared tab with a note, storing nothing. The
 // amount defaults to the whole balance and the date to today.
 func (s *Server) handleForgive(w http.ResponseWriter, r *http.Request) {
-	if isCarla(r) {
-		http.NotFound(w, r)
-		return
-	}
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -86,8 +82,8 @@ func (s *Server) newForgiveness(r *http.Request, balance expense.Balance) (*expe
 }
 
 // handleDeleteForgiveness undoes a Forgiveness, so Carla owes that amount again. Only Javi
-// made it, so only Javi can undo it: Carla gets a 404 like any route outside her
-// scope. An unknown id is a 404 too. It returns to page 1: a Forgiveness is not loaded
+// made it, so only Javi can undo it: Carla, who can reach the delete route for other
+// kinds, gets a 404. An unknown id is a 404 too. It returns to page 1: a Forgiveness is not loaded
 // before being deleted, so its date is not known.
 func (s *Server) handleDeleteForgiveness(w http.ResponseWriter, r *http.Request) {
 	if isCarla(r) {
