@@ -69,6 +69,11 @@ type Store interface {
 	SaveBankConnection(ctx context.Context, c bank.Connection, accounts []bank.Account) error
 	ListBankConnections(ctx context.Context) ([]bank.Connection, error)
 	ListBankAccounts(ctx context.Context) ([]bank.Account, error)
+	// NameBankAccount also fails with store.ErrTagTaken.
+	NameBankAccount(ctx context.Context, id int64, name, tag string) error
+	// The Bank tab's twins of ListWindow and OldestDate.
+	ListBankTransactionsWindow(ctx context.Context, w store.Window) ([]bank.Transaction, error)
+	OldestBankTransactionDate(ctx context.Context) (time.Time, bool, error)
 }
 
 // Server holds the wired dependencies shared by all handlers.
@@ -203,12 +208,17 @@ func (s *Server) routes(staticFS fs.FS) []route {
 		// It is the only page Carla sees.
 		{"GET /shared", http.HandlerFunc(s.handleShared)},
 
+		// The Bank tab, only for Javi: what his banks reported, read-only (ADR-0017).
+		{"GET " + bankPath, http.HandlerFunc(s.handleBank)},
+
 		// Settings, only for Javi: his Bank connections and the banks that can be
 		// connected (ADR-0017). Connecting, which also renews, sends him to the bank, and
 		// the bank sends him back to the callback.
 		{"GET " + settingsPath, http.HandlerFunc(s.handleSettings)},
 		{"POST /settings/bank/connect", http.HandlerFunc(s.handleConnectBank)},
 		{"GET " + bankReturnPath, http.HandlerFunc(s.handleBankReturn)},
+		// Give a Bank account a name and an Account tag.
+		{"POST /settings/bank/accounts/{id}", http.HandlerFunc(s.handleNameBankAccount)},
 		// Try the first download of a Bank account again.
 		{"POST /settings/bank/accounts/{id}/retry", http.HandlerFunc(s.handleRetryDownload)},
 
@@ -277,6 +287,7 @@ func unauthenticatedOK(r *http.Request) bool {
 const (
 	ordinaryPath = "/"
 	sharedPath   = "/shared"
+	bankPath     = "/bank"
 	settingsPath = "/settings"
 	// bankReturnPath is registered at the provider: changing it breaks connecting.
 	bankReturnPath = "/settings/bank/callback"

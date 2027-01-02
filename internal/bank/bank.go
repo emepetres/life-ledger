@@ -81,12 +81,12 @@ const (
 // connection has not ended.
 func (a Account) Readable() bool { return a.Connected && a.UID != "" }
 
-// Label is the short text that tells the account apart: its tag, or its name, or its
-// bank and the last four digits of its IBAN.
+// Label is the short text that tells the account apart: its tag, as "@tag", or its name,
+// or its bank and the last four digits of its IBAN.
 func (a Account) Label() string {
 	switch {
 	case a.Tag != "":
-		return a.Tag
+		return "@" + a.Tag
 	case a.Name != "":
 		return a.Name
 	case a.IBAN != "":

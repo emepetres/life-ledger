@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bank · Life Ledger</title>
+    <link rel="stylesheet" href="{{ asset "style.css" }}" />
+    <link rel="icon" type="image/svg+xml" href="{{ asset "favicon.svg" }}" />
+  </head>
+  <body>
+    {{ template "header" .Chrome }}
+
+    <main class="wrap bank-tab">
+      {{ if .Accounts }}
+      <ul class="downloads" aria-label="Last downloads">
+        {{ range .Accounts }}
+        <li>
+          <span>{{ .Label }}</span>
+          <span class="off">{{ if not .Connected }}Not connected · {{ end }}{{ if .DownloadedAt }}Downloaded {{ .DownloadedAt }}{{ else }}Not downloaded yet{{ end }}</span>
+        </li>
+        {{ end }}
+      </ul>
+      {{ end }}
+      <section class="list" id="list" aria-label="Bank transactions">
+        {{ if not .HasRecords }}
+        <div class="empty">
+          <p>No Bank transactions yet.</p>
+          <p>{{ if .Accounts }}See how the downloads go{{ else }}Connect a bank{{ end }} in <a href="/settings">Settings</a>.</p>
+        </div>
+        {{ else if not .Groups }}
+        <div class="empty">
+          <p>No Bank transactions in this period.</p>
+        </div>
+        {{ else }} {{ range .Groups }}
+        <div class="daygroup">
+          <div class="dayhead">
+            <span class="dh-label">{{ if .Rel }}<b>{{ .Rel }}</b>{{ end }}{{ .Label }}</span>
+          </div>
+          {{ range .Rows }}
+          <div class="row{{ if .Received }} income{{ end }}">
+            <div class="amt">{{ .Amount }}</div>
+            <div class="desc-cell">
+              <div class="d">{{ .Title }}</div>
+              <div class="meta">{{ if .Party }}<span class="party">{{ .Party }}</span>{{ end }}<span class="chip acct">{{ .Account }}</span></div>
+            </div>
+          </div>
+          {{ end }}
+        </div>
+        {{ end }} {{ end }} {{ template "pager" .Pager }}
+      </section>
+    </main>
+  </body>
+</html>

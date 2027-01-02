@@ -317,7 +317,7 @@ func TestRenewingGoesOnWithTheSameBankAccounts(t *testing.T) {
 	page = b.connect(t, "Invented Bank", everyday, added)
 	wantIn(t, page, "Invented Bank ··9999", "Connected until 5 Aug 2027")
 	for text, want := range map[string]int{
-		"Invented Bank ··1234": 1, "Invented Bank ··5678": 1, "Connected until": 1, "Ended on": 1, "Not connected": 1,
+		"<span>Invented Bank ··1234</span>": 1, "<span>Invented Bank ··5678</span>": 1, "Connected until": 1, "Ended on": 1, "Not connected": 1,
 	} {
 		if n := strings.Count(page, text); n != want {
 			t.Errorf("Settings shows %q %d times, want %d; got:\n%s", text, n, want, page)

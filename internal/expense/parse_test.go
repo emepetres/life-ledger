@@ -356,3 +356,25 @@ func TestParseDateIsZoneFree(t *testing.T) {
 		}
 	}
 }
+
+// A tag given on its own is the one the entry line would read.
+func TestParseTagFollowsTheEntryLine(t *testing.T) {
+	for in, want := range map[string]string{
+		"home": "home", "@home": "home", "  @home ": "home", "Ñandú": "Ñandú", "a.b-c": "a.b-c", "@@x": "@x", "": "", "  ": "",
+	} {
+		got, ok := expense.ParseTag(in)
+		if !ok || got != want {
+			t.Errorf("ParseTag(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+		if want != "" {
+			if p := expense.Parse("1 x @"+want, today); p.Account != want {
+				t.Errorf("the entry line reads @%s as %q", want, p.Account)
+			}
+		}
+	}
+	for _, in := range []string{"@", "my home", "@my home", "@home @work", "a\u00a0b"} {
+		if got, ok := expense.ParseTag(in); ok {
+			t.Errorf("ParseTag(%q) = %q, want it refused", in, got)
+		}
+	}
+}

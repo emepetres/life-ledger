@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/emepetres/life-ledger/internal/bank"
@@ -130,6 +132,71 @@ func (s *Store) ListBankAccounts(ctx context.Context) ([]bank.Account, error) {
 		return nil, fmt.Errorf("listing bank accounts: %w", err)
 	}
 	return out, nil
+}
+
+// ErrTagTaken is a tag that another Bank account has.
+var ErrTagTaken = errors.New("another Bank account has that tag")
+
+// NameBankAccount sets the name and the Account tag of a Bank account, either of them
+// "" for none. It fails with ErrTagTaken, changing nothing, if another one has the tag,
+// without regard to case, and with ErrNotFound for an unknown id.
+func (s *Store) NameBankAccount(ctx context.Context, id int64, name, tag string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("naming a bank account: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	// Writing comes first, so that the transaction waits for another writer instead of
+	// failing at once, and no other tag can change meanwhile.
+	res, err := tx.ExecContext(ctx, `UPDATE bank_account SET name = ?, tag = NULL WHERE id = ?`, nullText(name), id)
+	if err != nil {
+		return fmt.Errorf("naming a bank account: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("naming a bank account: %w", err)
+	} else if n == 0 {
+		return ErrNotFound
+	}
+	if tag != "" {
+		taken, err := tagTaken(ctx, tx, tag)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return ErrTagTaken
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE bank_account SET tag = ? WHERE id = ?`, tag, id); err != nil {
+			return fmt.Errorf("naming a bank account: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("naming a bank account: %w", err)
+	}
+	return nil
+}
+
+// tagTaken reports whether a Bank account has the tag. It compares here because SQLite
+// folds the case of ASCII letters only.
+func tagTaken(ctx context.Context, q querier, tag string) (bool, error) {
+	rows, err := q.QueryContext(ctx, `SELECT tag FROM bank_account WHERE tag IS NOT NULL`)
+	if err != nil {
+		return false, fmt.Errorf("reading the tags: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var other string
+		if err := rows.Scan(&other); err != nil {
+			return false, fmt.Errorf("reading the tags: %w", err)
+		}
+		if strings.EqualFold(other, tag) {
+			return true, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("reading the tags: %w", err)
+	}
+	return false, nil
 }
 
 // nullText is s, or NULL if it is empty.

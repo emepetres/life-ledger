@@ -68,7 +68,7 @@ func (s *Store) SaveBankDownload(ctx context.Context, d BankDownload) (added, do
 		d.At.UTC().Format(tsLayout), nullDate(d.CoveredUntil), d.AccountID); err != nil {
 		return 0, 0, fmt.Errorf("saving a bank download: %w", err)
 	}
-	stored, err := listBankTransactions(ctx, tx, d.AccountID)
+	stored, err := listBankTransactions(ctx, tx, ofBankAccount, d.AccountID)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -94,19 +94,24 @@ func (s *Store) SaveBankDownload(ctx context.Context, d BankDownload) (added, do
 
 // ListBankTransactions returns every Bank transaction of a Bank account, oldest first.
 func (s *Store) ListBankTransactions(ctx context.Context, accountID int64) ([]bank.Transaction, error) {
-	return listBankTransactions(ctx, s.db, accountID)
+	return listBankTransactions(ctx, s.db, ofBankAccount, accountID)
 }
+
+// ofBankAccount selects the Bank transactions of one Bank account, oldest first.
+const ofBankAccount = `WHERE account_id = ? ORDER BY booking_date, id`
 
 // querier is a database or a transaction on it.
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-func listBankTransactions(ctx context.Context, q querier, accountID int64) ([]bank.Transaction, error) {
+// listBankTransactions reads the Bank transactions that selection, the end of the query,
+// asks for.
+func listBankTransactions(ctx context.Context, q querier, selection string, args ...any) ([]bank.Transaction, error) {
 	rows, err := q.QueryContext(ctx,
 		`SELECT id, account_id, reference, booking_date, value_date, transaction_date, amount, currency, direction, text,
 		        creditor_name, creditor_iban, debtor_name, debtor_iban, bank_code, reference_number, exchange_rate, raw
-		 FROM bank_transaction WHERE account_id = ? ORDER BY booking_date, id`, accountID)
+		 FROM bank_transaction `+selection, args...)
 	if err != nil {
 		return nil, fmt.Errorf("listing bank transactions: %w", err)
 	}

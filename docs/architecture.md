@@ -73,7 +73,8 @@ internal/store/      Persistence. A repository over one SQLite file via the
                      read every record, for the Shared balance; their *Window
                      twins (page.go) read one tab between two dates, filtered
                      in SQL, a Payback going by its Expense's date. OldestDate
-                     gives a tab's oldest date. Netting and interleaving are
+                     gives a tab's oldest date. The Bank tab has its own twins
+                     of both. Netting and interleaving are
                      the server's job, not the store's. The binary has no backup
                      role (ADR-0003): it opens a local file and logs whether it
                      was "created new" or "opened existing".
@@ -113,7 +114,11 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      and always redirects to Settings with the result.
                      downloads.go starts the downloads then, shows how each goes
                      in Settings, and retries a first one that failed
-                     (`POST /settings/bank/accounts/{id}/retry`). `chromeView` and the `header`
+                     (`POST /settings/bank/accounts/{id}/retry`). banktab.go is
+                     the Bank tab (`GET /bank`, Javi only, read-only): the Bank
+                     transactions of every Bank account, in the same pages as the
+                     other tabs. It also saves the name and the Account tag of a
+                     Bank account (`POST /settings/bank/accounts/{id}`). `chromeView` and the `header`
                      template are the header shared by every page.
                      view.go assembles the net-first,
                      day-grouped feed (net cost derived at render time; stored
@@ -165,7 +170,7 @@ flowchart TD
 
 `internal/expense` and `internal/bank` are the leaf domain packages — everything
 depends inward on them, and they depend on nothing. The `server` package defines its own narrow `Store`
-interface (the expense and income CRUD, create/delete of Forgivenesses, the full lists, their windowed twins, `OldestDate` and the Bank connections) and `Downloads`, so the
+interface (the expense and income CRUD, create/delete of Forgivenesses, the full lists, their windowed twins, `OldestDate`, the Bank connections and accounts, and the list of the Bank tab) and `Downloads`, so the
 HTTP layer depends on behaviour, not on the concrete SQLite store — which is what
 lets the handlers be tested as a black box against a real temp-file store.
 

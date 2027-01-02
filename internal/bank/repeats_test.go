@@ -83,3 +83,18 @@ func TestParseAmountIsExact(t *testing.T) {
 		}
 	}
 }
+
+func TestFormatAmountReadsBackTheSame(t *testing.T) {
+	for _, tc := range []struct {
+		amount   int64
+		currency string
+		want     string
+	}{
+		{123, "EUR", "1.23"}, {7, "EUR", "0.07"}, {0, "EUR", "0.00"}, {9007199254740993, "EUR", "90071992547409.93"},
+		{1500, "JPY", "1500"}, {0, "JPY", "0"}, {1234, "KWD", "1.234"}, {5, "KWD", "0.005"},
+	} {
+		if got := bank.FormatAmount(tc.amount, tc.currency); got != tc.want {
+			t.Errorf("FormatAmount(%d, %s) = %q, want %q", tc.amount, tc.currency, got, tc.want)
+		}
+	}
+}

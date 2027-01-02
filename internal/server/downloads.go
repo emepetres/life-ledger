@@ -52,6 +52,9 @@ type accountView struct {
 	ID        int64
 	Label     string
 	Connected bool
+	// Name and Tag fill the form that gives them, the tag with its '@'. NameError is why
+	// they were not saved, or "".
+	Name, Tag, NameError string
 	// Running and Failed are how the last download goes or ended. If neither, it ended
 	// well, or there was none.
 	Running, Failed bool
@@ -74,14 +77,25 @@ func (s *Server) running() map[int64]bool {
 	return s.downloads.Running()
 }
 
+// downloadedAt says when a was last downloaded correctly, in the time zone of now, or "".
+func downloadedAt(a bank.Account, now time.Time) string {
+	if a.DownloadedAt.IsZero() {
+		return ""
+	}
+	return a.DownloadedAt.In(now.Location()).Format("2 Jan 2006, 15:04")
+}
+
 func (s *Server) accountView(a bank.Account, running, ended bool, now time.Time) accountView {
 	v := accountView{ID: a.ID, Label: a.Label(), Connected: a.Connected, Unreadable: a.Connected && a.UID == ""}
+	v.Name = a.Name
+	if a.Tag != "" {
+		v.Tag = "@" + a.Tag
+	}
 	v.Running = running
 	v.Failed = !running && a.DownloadError != ""
+	v.DownloadedAt = downloadedAt(a, now)
 	if !a.DownloadedAt.IsZero() {
-		at := a.DownloadedAt.In(now.Location())
-		v.DownloadedAt = at.Format("2 Jan 2006, 15:04")
-		v.Gap = a.CoveredUntil.Before(expense.CalendarDay(at))
+		v.Gap = a.CoveredUntil.Before(expense.CalendarDay(a.DownloadedAt.In(now.Location())))
 	}
 	v.CanRetry = s.downloads != nil && !running && !ended && a.Readable() && a.DownloadedAt.IsZero()
 	return v
