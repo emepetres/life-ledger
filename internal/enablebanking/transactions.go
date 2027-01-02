@@ -35,7 +35,7 @@ const (
 // again helps.
 func (e *Error) SessionEnded() bool {
 	switch e.Code {
-	case "EXPIRED_SESSION", "CLOSED_SESSION", "REVOKED_SESSION":
+	case "EXPIRED_SESSION", "CLOSED_SESSION", "REVOKED_SESSION", "SESSION_DOES_NOT_EXIST", "WRONG_SESSION_STATUS":
 		return true
 	}
 	return false

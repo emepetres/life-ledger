@@ -417,18 +417,22 @@ func TestADownloadCutByARestartStoresNothingAndCanBeRetried(t *testing.T) {
 
 // Javi withdrew the permission at the bank: only signing in again helps.
 func TestADownloadRefusedByTheBankEndsTheConnection(t *testing.T) {
-	b := newBankFixture(t)
-	b.f.onPage = func(w http.ResponseWriter, _ *http.Request, _ string, _ int) bool {
-		fakeError(w, http.StatusUnauthorized, "REVOKED_SESSION")
-		return true
+	for _, code := range []string{"REVOKED_SESSION", "EXPIRED_SESSION", "CLOSED_SESSION", "SESSION_DOES_NOT_EXIST", "WRONG_SESSION_STATUS"} {
+		t.Run(code, func(t *testing.T) {
+			b := newBankFixture(t)
+			b.f.onPage = func(w http.ResponseWriter, _ *http.Request, _ string, _ int) bool {
+				fakeError(w, http.StatusUnauthorized, code)
+				return true
+			}
+			b.download(t, everyday)
+			row := b.accountRow(t, everyday)
+			wantIn(t, row, "Download failed")
+			wantOut(t, row, "Retry")
+			_, page := getAs(t, b.javi, b.ts, "/settings")
+			wantIn(t, page, "Ended")
+			wantOut(t, page, "Connected until")
+		})
 	}
-	b.download(t, everyday)
-	row := b.accountRow(t, everyday)
-	wantIn(t, row, "Download failed")
-	wantOut(t, row, "Retry")
-	_, page := getAs(t, b.javi, b.ts, "/settings")
-	wantIn(t, page, "Ended")
-	wantOut(t, page, "Connected until")
 }
 
 func TestDownloadsLogNoBankData(t *testing.T) {
