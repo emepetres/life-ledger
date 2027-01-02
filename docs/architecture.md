@@ -40,12 +40,20 @@ internal/expense/    Domain core. The free-text parser (raw line -> ParsedEntry)
                      the single source of parse and kind truth shared by the
                      add, edit, and preview paths. (ADR-0001, ADR-0002,
                      ADR-0008, ADR-0009)
+internal/bank/       Domain of what is read from Javi's banks: Bank connection,
+                     Bank account (with the label that tells it apart) and Bank
+                     transaction. No I/O, and it does not know the provider.
+                     (ADR-0017)
 internal/store/      Persistence. A repository over one SQLite file via the
                      pure-Go modernc.org/sqlite driver; owns the self-creating
                      startup path and embedded goose migrations, and sets the
                      WAL / foreign_keys / synchronous=FULL / busy_timeout
-                     pragmas. Three tables: `expense`, `income` and `forgiveness`
-                     (income.linked_expense_id -> expense.id ON DELETE CASCADE);
+                     pragmas. Three tables for the ledger: `expense`, `income` and
+                     `forgiveness` (income.linked_expense_id -> expense.id ON
+                     DELETE CASCADE), and three apart for the banks (bank.go):
+                     `bank_connection`, `bank_account` and `bank_transaction`.
+                     A Bank connection is saved with its accounts in one
+                     database transaction, and saving it again renews it;
                      a thin per-table repository of per-record CRUD and two
                      sets of lists: List / ListIncomes / ListForgivenesses
                      read every record, for the Shared balance; their *Window
@@ -62,7 +70,9 @@ internal/auth/       Access control. The protective middleware, the HMAC-signed
                      (ADR-0004, ADR-0015)
 internal/enablebanking/  The client for the Enable Banking API, the provider
                      that reads Bank accounts, and the only package that knows
-                     it. Lists the banks of a country. Signs each request with
+                     it. Lists the banks of a country, starts a sign-in at one
+                     and exchanges the code it gives for a session with its
+                     accounts. Signs each request with
                      a short-lived RS256 token; its base address can be
                      replaced, for tests. Its errors are safe to log: no URL,
                      key or provider's text. (ADR-0017)
@@ -79,8 +89,13 @@ internal/server/     HTTP surface. Routes and handlers for the home page,
                      unauthenticated health check. Every route is in one table
                      (`routes`); `carlaRoutes` lists the ones Carla can reach
                      and the rest answer her with 404. `/settings` (settings.go,
-                     Javi only) lists the banks that can be connected, and opens
-                     even if the provider fails. `chromeView` and the `header`
+                     Javi only) shows his Bank connections with their accounts
+                     and the banks that can be connected, and opens even if the
+                     provider fails. connect.go connects and renews a bank:
+                     `POST /settings/bank/connect` sends Javi to sign in with a
+                     random state, kept in memory, valid once and for 30
+                     minutes, and `GET /settings/bank/callback` takes him back
+                     and always redirects to Settings with the result. `chromeView` and the `header`
                      template are the header shared by every page.
                      view.go assembles the net-first,
                      day-grouped feed (net cost derived at render time; stored
@@ -105,6 +120,7 @@ flowchart TD
     auth["internal/auth<br/>(guard, session, rate limit)"]
     store["internal/store<br/>(SQLite repository)"]
     expense["internal/expense<br/>(parser + Expense record)"]
+    bank["internal/bank<br/>(Bank records)"]
     enablebanking["internal/enablebanking<br/>(bank provider client)"]
     web["web<br/>(embedded templates + htmx)"]
 
@@ -115,14 +131,16 @@ flowchart TD
     server --> auth
     server --> store
     server --> expense
+    server --> bank
     server --> enablebanking
     server --> web
     store --> expense
+    store --> bank
 ```
 
-`internal/expense` is the leaf domain package — everything depends inward on it,
-and it depends on nothing. The `server` package defines its own narrow `Store`
-interface (the expense and income CRUD, create/delete of Forgivenesses, the full lists, their windowed twins and `OldestDate`), so the
+`internal/expense` and `internal/bank` are the leaf domain packages — everything
+depends inward on them, and they depend on nothing. The `server` package defines its own narrow `Store`
+interface (the expense and income CRUD, create/delete of Forgivenesses, the full lists, their windowed twins, `OldestDate` and the Bank connections), so the
 HTTP layer depends on behaviour, not on the concrete SQLite store — which is what
 lets the handlers be tested as a black box against a real temp-file store.
 

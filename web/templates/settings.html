@@ -12,6 +12,31 @@
 
     <main class="wrap settings">
       <h2>Settings</h2>
+      {{ with .Notice }}
+      <p class="notice{{ if .Good }} good{{ end }}" role="status">{{ .Text }}</p>
+      {{ end }}
+      {{ range .Connections }}
+      <section class="panel bank" aria-labelledby="bank-{{ .ID }}">
+        <div class="bank-head">
+          <div>
+            <h3 id="bank-{{ .ID }}">{{ .Bank }}</h3>
+            <p class="bank-state{{ if .Ended }} ended{{ end }}">{{ if .Ended }}Ended{{ if .EndDate }} on {{ .EndDate }}{{ end }}{{ else }}Connected until {{ .EndDate }}{{ end }}</p>
+          </div>
+          {{ if $.ConnectingOn }}
+          <form method="post" action="/settings/bank/connect">
+            <input type="hidden" name="bank" value="{{ .Bank }}" />
+            <input type="hidden" name="country" value="{{ .Country }}" />
+            <button class="ghost" type="submit" aria-label="Renew {{ .Bank }}">Renew</button>
+          </form>
+          {{ end }}
+        </div>
+        <ul class="bank-accounts" aria-label="Bank accounts">
+          {{ range .Accounts }}
+          <li><span>{{ .Label }}</span>{{ if not .Connected }} <span class="off">Not connected</span>{{ end }}</li>
+          {{ end }}
+        </ul>
+      </section>
+      {{ end }}
       <section class="panel" aria-labelledby="connect-bank">
         <h3 id="connect-bank">Connect a bank</h3>
         {{ if not .ConnectingOn }}
@@ -21,12 +46,17 @@
         {{ else if not .Banks }}
         <p class="notice" role="status">The bank provider lists no banks.</p>
         {{ else }}
-        <label for="bank">Bank</label>
-        <select id="bank" name="bank">
-          {{ range .Banks }}
-          <option>{{ .Name }}</option>
-          {{ end }}
-        </select>
+        <form method="post" action="/settings/bank/connect">
+          <input type="hidden" name="country" value="{{ .Country }}" />
+          <label for="bank">Bank</label>
+          <select id="bank" name="bank">
+            {{ range .Banks }}
+            <option value="{{ .Name }}">{{ .Name }}</option>
+            {{ end }}
+          </select>
+          <div class="btnrow"><button class="primary" type="submit">Connect</button></div>
+          <p class="hint">You sign in at the bank and come back here.</p>
+        </form>
         {{ end }}
       </section>
     </main>

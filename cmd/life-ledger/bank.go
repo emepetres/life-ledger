@@ -29,18 +29,18 @@ const (
 // bankOptions turns the bank features on if they are configured. If not, it logs why
 // and leaves them off: they never stop the app from starting.
 func bankOptions(getenv func(string) string) []server.Option {
-	client, err := bankClient(getenv)
+	client, publicURL, err := bankClient(getenv)
 	if err != nil {
 		log.Printf("bank features off: %v", err)
 		return nil
 	}
 	log.Printf("bank features on")
-	return []server.Option{server.WithBankProvider(client)}
+	return []server.Option{server.WithBankProvider(client, publicURL)}
 }
 
-// bankClient builds the provider's client from the environment. Its errors never
-// quote a setting, in case the key was pasted into one.
-func bankClient(getenv func(string) string) (*enablebanking.Client, error) {
+// bankClient builds the provider's client from the environment, and returns it with
+// the app's public address. Its errors never quote a setting, in case the key was pasted into one.
+func bankClient(getenv func(string) string) (client *enablebanking.Client, publicURL string, err error) {
 	var missing []string
 	setting := func(name string) string {
 		v := strings.TrimSpace(getenv(name))
@@ -49,13 +49,14 @@ func bankClient(getenv func(string) string) (*enablebanking.Client, error) {
 		}
 		return v
 	}
-	appID, keyPath, publicURL := setting(envBankAppID), setting(envBankKeyPath), setting(envPublicURL)
+	appID, keyPath := setting(envBankAppID), setting(envBankKeyPath)
+	publicURL = setting(envPublicURL)
 	if len(missing) > 0 {
-		return nil, fmt.Errorf("not set: %s", strings.Join(missing, ", "))
+		return nil, "", fmt.Errorf("not set: %s", strings.Join(missing, ", "))
 	}
 
 	if u, err := url.Parse(publicURL); err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return nil, fmt.Errorf("%s is not an http or https address", envPublicURL)
+		return nil, "", fmt.Errorf("%s is not an http or https address", envPublicURL)
 	}
 	keyPEM, err := os.ReadFile(keyPath)
 	if err != nil {
@@ -63,11 +64,11 @@ func bankClient(getenv func(string) string) (*enablebanking.Client, error) {
 		if errors.As(err, &pe) {
 			err = pe.Err // without the path
 		}
-		return nil, fmt.Errorf("reading the file in %s: %w", envBankKeyPath, err)
+		return nil, "", fmt.Errorf("reading the file in %s: %w", envBankKeyPath, err)
 	}
-	client, err := enablebanking.New(appID, keyPEM)
+	client, err = enablebanking.New(appID, keyPEM)
 	if err != nil {
-		return nil, fmt.Errorf("the file in %s: %w", envBankKeyPath, err)
+		return nil, "", fmt.Errorf("the file in %s: %w", envBankKeyPath, err)
 	}
-	return client, nil
+	return client, publicURL, nil
 }

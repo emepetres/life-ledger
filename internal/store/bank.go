@@ -1,0 +1,135 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/emepetres/life-ledger/internal/bank"
+)
+
+// SaveBankConnection stores a Bank connection that was just made, with the Bank
+// accounts that came with it, all or nothing. If the bank was connected already, this
+// renews it: accounts are recognised by their IdentificationHash, those known keep
+// what Javi gave them and how far they are downloaded, and those that did not come
+// stay, as not connected. It only reads what the provider gives: the IDs, the state
+// and what Javi sets are ignored.
+func (s *Store) SaveBankConnection(ctx context.Context, c bank.Connection, accounts []bank.Account) error {
+	// The transaction writes first, so that it waits for another writer instead of
+	// failing at once.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("saving bank connection: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	now := s.now().Format(tsLayout)
+	var id int64
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO bank_connection (bank, country, session_id, valid_until, state, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT (bank, country) DO UPDATE SET
+		   session_id = excluded.session_id, valid_until = excluded.valid_until,
+		   state = excluded.state, last_error = NULL, updated_at = excluded.updated_at
+		 RETURNING id`,
+		c.Bank, c.Country, c.SessionID, c.ValidUntil.UTC().Format(tsLayout), bank.Active, now, now).Scan(&id)
+	if err != nil {
+		return fmt.Errorf("saving bank connection: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE bank_account SET connected = 0 WHERE connection_id = ?`, id); err != nil {
+		return fmt.Errorf("saving bank connection: %w", err)
+	}
+	for _, a := range accounts {
+		_, err := tx.ExecContext(ctx,
+			`INSERT INTO bank_account (connection_id, identification_hash, uid, iban, currency, connected, created_at)
+			 VALUES (?, ?, ?, ?, ?, 1, ?)
+			 ON CONFLICT (identification_hash) DO UPDATE SET
+			   connection_id = excluded.connection_id, uid = excluded.uid,
+			   iban = coalesce(excluded.iban, iban), currency = excluded.currency, connected = 1`,
+			id, a.IdentificationHash, nullText(a.UID), nullText(a.IBAN), a.Currency, now)
+		if err != nil {
+			return fmt.Errorf("saving bank account: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("saving bank connection: %w", err)
+	}
+	return nil
+}
+
+// ListBankConnections returns every Bank connection, by bank.
+func (s *Store) ListBankConnections(ctx context.Context) ([]bank.Connection, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, bank, country, session_id, valid_until, state, last_error
+		 FROM bank_connection ORDER BY bank COLLATE NOCASE, country, id`)
+	if err != nil {
+		return nil, fmt.Errorf("listing bank connections: %w", err)
+	}
+	defer rows.Close()
+
+	var out []bank.Connection
+	for rows.Next() {
+		var (
+			c         bank.Connection
+			until     string
+			lastError sql.NullString
+		)
+		if err := rows.Scan(&c.ID, &c.Bank, &c.Country, &c.SessionID, &until, &c.State, &lastError); err != nil {
+			return nil, fmt.Errorf("listing bank connections: %w", err)
+		}
+		if c.ValidUntil, err = time.Parse(tsLayout, until); err != nil {
+			return nil, fmt.Errorf("parsing valid_until: %w", err)
+		}
+		c.LastError = lastError.String
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("listing bank connections: %w", err)
+	}
+	return out, nil
+}
+
+// ListBankAccounts returns every Bank account, also those not connected, in the order
+// they were first stored.
+func (s *Store) ListBankAccounts(ctx context.Context) ([]bank.Account, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT a.id, a.connection_id, c.bank, a.identification_hash, a.uid, a.iban, a.currency,
+		        a.name, a.tag, a.covered_until, a.downloaded_at, a.connected
+		 FROM bank_account a JOIN bank_connection c ON c.id = a.connection_id ORDER BY a.id`)
+	if err != nil {
+		return nil, fmt.Errorf("listing bank accounts: %w", err)
+	}
+	defer rows.Close()
+
+	var out []bank.Account
+	for rows.Next() {
+		var (
+			a                                           bank.Account
+			uid, iban, name, tag, covered, downloadedAt sql.NullString
+		)
+		if err := rows.Scan(&a.ID, &a.ConnectionID, &a.Bank, &a.IdentificationHash, &uid, &iban, &a.Currency,
+			&name, &tag, &covered, &downloadedAt, &a.Connected); err != nil {
+			return nil, fmt.Errorf("listing bank accounts: %w", err)
+		}
+		a.UID, a.IBAN, a.Name, a.Tag = uid.String, iban.String, name.String, tag.String
+		if covered.Valid {
+			if a.CoveredUntil, err = time.Parse(dateLayout, covered.String); err != nil {
+				return nil, fmt.Errorf("parsing covered_until: %w", err)
+			}
+		}
+		if downloadedAt.Valid {
+			if a.DownloadedAt, err = time.Parse(tsLayout, downloadedAt.String); err != nil {
+				return nil, fmt.Errorf("parsing downloaded_at: %w", err)
+			}
+		}
+		out = append(out, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("listing bank accounts: %w", err)
+	}
+	return out, nil
+}
+
+// nullText is s, or NULL if it is empty.
+func nullText(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }

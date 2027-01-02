@@ -6,48 +6,58 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
+	"github.com/emepetres/life-ledger/internal/bank"
 	"github.com/emepetres/life-ledger/internal/enablebanking"
-)
-
-// BankProvider is what the server needs from the provider that reads Bank accounts
-// (ADR-0017). Its errors must be safe to log.
-type BankProvider interface {
-	Banks(ctx context.Context, country string) ([]enablebanking.Bank, error)
-}
-
-// WithBankProvider turns the bank features on. Without it, Settings says that
-// connecting is off.
-func WithBankProvider(p BankProvider) Option {
-	return func(s *Server) { s.banks = p }
-}
-
-const (
-	// bankCountry is the country whose banks are offered.
-	bankCountry = "ES"
-	// providerTimeout bounds a call to the provider inside a web request, which is
-	// itself cut at 15 seconds.
-	providerTimeout = 5 * time.Second
 )
 
 // settingsView is the view model of the Settings page.
 type settingsView struct {
 	Chrome chromeView
+	// Notice says how connecting a bank went, if Javi comes from that.
+	Notice *settingsNotice
+	// Connections are the Bank connections, by bank, each with its Bank accounts.
+	Connections []connectionView
 	// ConnectingOn is whether the provider is configured.
 	ConnectingOn bool
 	// BanksFailed is whether the provider did not give its list of banks.
 	BanksFailed bool
-	// Banks are the ones to choose from, by name.
-	Banks []enablebanking.Bank
+	// Banks are the ones to choose from, by name, all of them in Country.
+	Banks   []enablebanking.Bank
+	Country string
 }
 
-// handleSettings renders the Settings page, which only Javi can reach. It opens
-// even if the provider fails or is slow, and says so.
+// connectionView is a Bank connection in Settings.
+type connectionView struct {
+	ID            int64
+	Bank, Country string
+	Ended         bool
+	// EndDate is the day it ends or ended. Empty if it ended before its time, on a day
+	// that is not known.
+	EndDate  string
+	Accounts []bank.Account
+}
+
+// handleSettings renders the Settings page, which only Javi can reach.
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
-	v := settingsView{Chrome: chrome(r, settingsPath), ConnectingOn: s.banks != nil}
+	s.renderSettings(w, r, http.StatusOK, r.URL.Query().Get(resultParam))
+}
+
+// renderSettings renders the Settings page with the notice of result, if it has one.
+// It opens even if the provider fails or is slow, and says so.
+func (s *Server) renderSettings(w http.ResponseWriter, r *http.Request, status int, result string) {
+	v := settingsView{Chrome: chrome(r, settingsPath), ConnectingOn: s.banks != nil, Country: bankCountry}
+	if n, ok := settingsNotices[result]; ok {
+		v.Notice = &n
+	}
+	var err error
+	if v.Connections, err = s.connectionViews(r.Context()); err != nil {
+		log.Printf("loading the bank connections: %v", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
 	if v.ConnectingOn {
-		ctx, cancel := context.WithTimeout(r.Context(), providerTimeout)
+		ctx, cancel := context.WithTimeout(r.Context(), listBanksTimeout)
 		defer cancel()
 		banks, err := s.banks.Banks(ctx, bankCountry)
 		if err != nil {
@@ -59,5 +69,32 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		})
 		v.Banks = banks
 	}
-	s.renderTemplate(w, http.StatusOK, "settings.html", v)
+	s.renderTemplate(w, status, "settings.html", v)
+}
+
+// connectionViews is every Bank connection with its Bank accounts.
+func (s *Server) connectionViews(ctx context.Context) ([]connectionView, error) {
+	connections, err := s.store.ListBankConnections(ctx)
+	if err != nil {
+		return nil, err
+	}
+	accounts, err := s.store.ListBankAccounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	var views []connectionView
+	for _, c := range connections {
+		v := connectionView{ID: c.ID, Bank: c.Bank, Country: c.Country, Ended: c.HasEnded(now)}
+		if !v.Ended || !now.Before(c.ValidUntil) {
+			v.EndDate = c.ValidUntil.In(now.Location()).Format("2 Jan 2006")
+		}
+		for _, a := range accounts {
+			if a.ConnectionID == c.ID {
+				v.Accounts = append(v.Accounts, a)
+			}
+		}
+		views = append(views, v)
+	}
+	return views, nil
 }

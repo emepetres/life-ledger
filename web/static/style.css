@@ -99,6 +99,20 @@ h1 { font-size: 18px; margin: 0; }
   border: 1.5px solid #cdd2d9; border-radius: 10px; background: #fff; color: var(--ink);
 }
 
+.settings > .notice.good { background: var(--accent-soft); color: var(--accent); }
+.panel.bank { margin-bottom: 14px; }
+.bank-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.bank-head h3 { margin: 0; }
+.bank-head .ghost { min-height: 40px; }
+.bank-state { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.bank-state.ended { color: var(--danger); }
+.bank-accounts { list-style: none; margin: 12px 0 0; padding: 0; }
+.bank-accounts li {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px;
+  padding: 8px 0; border-top: 1px solid var(--line);
+}
+.bank-accounts .off { font-size: 13px; color: var(--muted); }
+
 /* ---- quick-add rail ---- */
 .entry {
   background: var(--panel); border: 1px solid var(--line);
