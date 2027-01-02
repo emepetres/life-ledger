@@ -99,6 +99,8 @@ cmd/hashpw/          helper: bcrypt-hash a password for LIFELEDGER_PASSWORD_HASH
 internal/server/     HTTP handlers: home page, add/edit/delete, login/logout, health
 internal/auth/       session cookie, rate limiter, and the protective middleware
 internal/enablebanking/  client for the provider that reads bank accounts
+internal/bank/       Bank records, and which downloaded transactions are new
+internal/download/   background and daily downloads of the Bank accounts
 internal/store/      SQLite persistence (self-creating, embedded migrations)
 internal/expense/    free-text entry parser and the Expense record
 web/                 go:embed'd templates and static assets

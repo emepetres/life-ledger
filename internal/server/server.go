@@ -480,7 +480,7 @@ func (s *Server) renderHome(w http.ResponseWriter, r *http.Request, status int, 
 		v.EditKind = routeKind(v.Intent)
 	}
 	v.Shared = v.Intent.IsShared()
-	v.Chrome = chrome(r, tabPath(v.Shared))
+	v.Chrome = s.chrome(r, tabPath(v.Shared))
 	v.Today = now.Format(forgiveDateLayout)
 	if v.Shared {
 		balance, err := s.sharedBalance(r.Context())

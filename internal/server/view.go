@@ -26,11 +26,18 @@ type chromeView struct {
 	// only he can forgive what Carla owes him, or undo that by deleting a Forgiveness
 	// (ADR-0016).
 	IsJavi bool
+	// BankWarnings are the banners about banks that need Javi, one for each. Always
+	// empty for Carla.
+	BankWarnings []bankWarning
 }
 
 // chrome fills in the chromeView of a page opened by r.
-func chrome(r *http.Request, active string) chromeView {
-	return chromeView{Active: active, IsJavi: !isCarla(r)}
+func (s *Server) chrome(r *http.Request, active string) chromeView {
+	v := chromeView{Active: active, IsJavi: !isCarla(r)}
+	if v.IsJavi {
+		v.BankWarnings = s.bankWarnings(r.Context())
+	}
+	return v
 }
 
 // homeView is the view model for the home page template: the quick-add form
