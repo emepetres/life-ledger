@@ -159,6 +159,26 @@ func TestAFailedDailyDownloadIsRetriedTwiceThatDayAlsoAcrossARestart(t *testing.
 	b.wantDaily(t)
 }
 
+// The bank was already read that day, but the download after renewing is the one that can
+// fill in a gap.
+func TestAFailedDownloadAfterRenewingIsRetriedThatDay(t *testing.T) {
+	b := newBankFixture(t)
+	b.download(t, everyday)
+	b.at(t, "2026-07-22T04:00:00Z")
+	b.wantDaily(t, everyday)
+
+	b.at(t, "2026-07-22T07:00:00Z")
+	b.f.set(func() { b.f.onPage = refusing("ASPSP_TIMEOUT", everyday) })
+	b.download(t, everyday)
+	b.f.set(func() { b.f.onPage = nil })
+	b.wantDaily(t) // not at once
+	b.at(t, "2026-07-22T09:00:00Z")
+	b.wantDaily(t, everyday)
+	wantOut(t, b.accountRow(t, everyday), "Download failed")
+	b.at(t, "2026-07-22T11:00:00Z")
+	b.wantDaily(t)
+}
+
 // A bank that refuses the period is asked twice each time. Many allow 4 reads a day.
 func TestTheDailyDownloadNeverReadsAnAccountMoreThanFourTimes(t *testing.T) {
 	b := newBankFixture(t)

@@ -110,13 +110,15 @@ func (d *Downloader) untilStop(ctx context.Context) (context.Context, context.Ca
 }
 
 // isDue reports whether an account lacks its daily download at now, and may try it: it is
-// past 06:00, and there was no correct download since. Before 06:00 nothing is due, as
-// the day before is filled in then.
+// past 06:00, and there was no correct download since, or the last one failed, such as
+// one after renewing. Before 06:00 nothing is due, as the day before is filled in then.
 func isDue(a bank.Account, now time.Time) bool {
 	y, m, day := now.In(madrid).Date()
 	start := time.Date(y, m, day, dailyHour, 0, 0, 0, madrid)
 	switch {
-	case now.Before(start) || !a.DownloadedAt.Before(start):
+	case now.Before(start):
+		return false
+	case !a.DownloadedAt.Before(start) && a.DownloadError == "":
 		return false
 	case readsToday(a, now) >= maxDailyReads:
 		return false

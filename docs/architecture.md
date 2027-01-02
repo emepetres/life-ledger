@@ -61,8 +61,9 @@ internal/download/   The Downloader: brings the Bank transactions of each Bank
                      as interrupted from its start until it ends. daily.go has
                      the schedule: `Run` looks each minute for the accounts
                      without a correct download since 06:00 in Madrid, whatever
-                     the machine's zone, and `RunDue` does one such pass. One
-                     that failed is tried again after 2 hours, twice at most.
+                     the machine's zone, or whose last one failed, and
+                     `RunDue` does one such pass. One that failed is tried
+                     again after 2 hours, twice at most.
                      Reads are counted in the store before they are done, so
                      restarts do not pass the 4 a day that many banks allow. An
                      ended Bank connection is not read. `MissedDays` counts the
