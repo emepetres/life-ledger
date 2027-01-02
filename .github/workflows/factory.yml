@@ -37,7 +37,7 @@ permissions:
 jobs:
   factory:
     if: "!github.event.label || startsWith(github.event.label.name, 'factory:')"
-    uses: emepetres/factory/.github/workflows/factory.yml@main
+    uses: emepetres/factory/.github/workflows/factory.yml@explore-clears-the-fog
     with:
       check: make check
     secrets:
