@@ -248,6 +248,6 @@ flowchart LR
 - [ADR-0014](adr/0014-nightly-offsite-snapshot-to-google-drive.md) — nightly offsite snapshot to Google Drive
 - [ADR-0015](adr/0015-shared-tab-and-two-users.md) — Shared tab, payer and two users
 - [ADR-0016](adr/0016-forgiveness-of-shared-balance.md) — Forgiveness of the Shared balance: Javi gives up what Carla owes, in its own table
-- [ADR-0017](adr/0017-reading-bank-accounts.md) — reading bank accounts *(proposed)*
+- [ADR-0017](adr/0017-reading-bank-accounts.md) — reading bank accounts through Enable Banking, in a Bank tab only for Javi *(accepted, not built yet)*
 
 Operational runbooks live in [docs/deployment/](deployment/): the [mini-PC runbook](deployment/mini-pc/README.md) and the [restore runbook](deployment/restore-runbook.md).
