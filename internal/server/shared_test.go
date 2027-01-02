@@ -462,6 +462,42 @@ func TestJaviSeesBothTabs(t *testing.T) {
 	}
 }
 
+// With both tabs open in a browser, their titles tell them apart. Editing a Shared
+// expense, or adding a Payback to it, still belongs to the Shared tab.
+func TestBrowserTitleNamesTheSharedTab(t *testing.T) {
+	ts, st := newTwoUserServer(t)
+	javi := as(t, ts, javiPassword)
+	addShared(t, javi, ts, "10 dinner")
+	do(t, javi, http.MethodPost, ts, "/add", url.Values{"raw": {"5 coffee"}})
+
+	want := map[string]string{
+		"/":       "<title>Life Ledger</title>",
+		"/shared": "<title>Shared · Life Ledger</title>",
+	}
+	es := listExpenses(t, st)
+	if len(es) != 2 {
+		t.Fatalf("stored %d expenses, want 2", len(es))
+	}
+	for _, e := range es {
+		title := want["/"]
+		if e.Shared {
+			title = want["/shared"]
+		}
+		want["/edit/expense/"+itoa(e.ID)] = title
+		want["/payback/"+itoa(e.ID)] = title
+	}
+
+	for path, title := range want {
+		resp, body := getAs(t, javi, ts, path)
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s: status = %d, want 200", path, resp.StatusCode)
+		}
+		if !strings.Contains(body, title) {
+			t.Errorf("GET %s: want %s; got %s", path, title, regexp.MustCompile(`<title>.*</title>`).FindString(body))
+		}
+	}
+}
+
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // A shared line is stored with its full amount: nothing is halved on save, the
